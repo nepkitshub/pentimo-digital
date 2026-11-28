@@ -42,7 +42,7 @@ export function ServiceAssistant() {
     const content=(prompt??input).trim();
     if(!content||busy)return;
     const requestVersion=conversationVersion.current;
-    const history=[...messages,{role:"user" as const,content}].slice(-12);
+    const history:Message[]=[...messages,{role:"user" as const,content}].slice(-12);
     setMessages(history);setInput("");setBusy(true);
     try {
       const response=await fetch("/api/assistant",{
@@ -68,7 +68,7 @@ export function ServiceAssistant() {
         let finished=false;
 
         const applyEvent=(eventText:string)=>{
-          const dataLine=eventText.split(/\\r?\\n/).find(line=>line.startsWith("data:"));
+          const dataLine=eventText.split(/\r?\n/).find(line=>line.startsWith("data:"));
           if(!dataLine)return;
           const raw=dataLine.slice(5).trim();
           if(!raw)return;
@@ -92,7 +92,7 @@ export function ServiceAssistant() {
           const {value,done}=await reader.read();
           if(done)break;
           buffer+=decoder.decode(value,{stream:true});
-          const frames=buffer.split(/\\r?\\n\\r?\\n/);
+          const frames=buffer.split(/\r?\n\r?\n/);
           buffer=frames.pop()||"";
           for(const frame of frames){applyEvent(frame);if(finished)break;}
         }
@@ -116,7 +116,7 @@ export function ServiceAssistant() {
       setMessages(current=>{
         const last=current[current.length-1];
         if(last?.role==="assistant"&&!last.content)return [...current.slice(0,-1),{role:"assistant" as const,content:message}];
-        return [...current,{role:"assistant",content:message}].slice(-14);
+        return [...current,{role:"assistant" as const,content:message}].slice(-14);
       });
       setSuggestions(["Try again","View services","Contact the team"]);
     } finally {
