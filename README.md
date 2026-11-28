@@ -16,11 +16,11 @@ Open `/admin` and sign in with an authorized administrator account.
 The portal manages:
 - Homepage and About content
 - Contact details, social links, footer information, SEO metadata and the complete brand logo
-- Services, detail-page content, service images, visibility and prices
-- Portfolio projects and publication status
+- Services, detail-page content, service images, visibility, starting prices and optional maximum prices
+- Portfolio projects, publication status, and validated external project links
 - FAQs
 - Customer enquiries, contact phone numbers and enquiry status
-- Customer reviews and publication approval
+- Customer reviews, public review display, and publication approval
 - Uploaded images in the Supabase Storage media library
 
 ## Stack

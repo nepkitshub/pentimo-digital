@@ -31,7 +31,7 @@ export function Header(){
     {desktopLinks.map(item=><Link key={item.href} href={item.href} className={pathname===item.href||(item.href!=="/"&&pathname.startsWith(item.href))?"active":""}>{item.label}</Link>)}
    </nav>
    <Link href="/contact" className="button button-small nav-cta">Start a project <ArrowUpRight size={15}/></Link>
-   <button className={`menu-toggle ${open?"is-open":""}`} type="button" aria-label={open?"Close menu":"Open menu"} aria-expanded={open} aria-controls="site-menu" onClick={()=>setOpen(v=>!v)}>
+   <button className={`menu-toggle ${open?"is-open":""}`} type="button" aria-label={open?"Close section menu":"Open section menu"} aria-expanded={open} aria-controls="site-menu" onClick={()=>setOpen(v=>!v)}>
     {open?<X size={23}/>:<Menu size={24}/>}
    </button>
   </div>

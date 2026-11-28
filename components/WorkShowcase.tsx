@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { getPublishedProjects, type PublicProject } from "@/lib/site-data";
+import { getPublishedProjects, normalizeExternalUrl, type PublicProject } from "@/lib/site-data";
 
 export function WorkShowcase({ limit }: { limit?: number }) {
   const [projects, setProjects] = useState<PublicProject[]>([]);
@@ -19,26 +19,34 @@ export function WorkShowcase({ limit }: { limit?: number }) {
   }, []);
 
   if (!loaded) return <div className="work-empty" aria-live="polite">Loading selected projects…</div>;
-  if (!projects.length) return <div className="work-empty">Selected projects will be added here as they are completed.</div>;
+  if (!projects.length) return <div className="work-empty">Published projects will appear here when they are added in the admin portal.</div>;
 
   return (
     <div className="work-grid work-grid-expanded">
-      {projects.slice(0, limit ?? projects.length).map((project) => (
-        <article className="work-card" key={project.id}>
-          <div className="work-art work-image-wrap">
-            {project.image_url && <img src={project.image_url} alt={project.title} loading="lazy" decoding="async" />}
-          </div>
-          <div className="work-caption">
-            <div><small>{project.category}</small><h3>{project.title}</h3></div>
-            {project.project_url && (
-              <a href={project.project_url} target="_blank" rel="noreferrer" aria-label={"Open " + project.title}>
-                <ArrowUpRight color="#0879ed" />
+      {projects.slice(0, limit ?? projects.length).map((project) => {
+        const projectHref=normalizeExternalUrl(project.project_url);
+        const cardContent=(
+          <>
+            <div className="work-art work-image-wrap">
+              {project.image_url && <img src={project.image_url} alt={project.title} loading="lazy" decoding="async" />}
+            </div>
+            <div className="work-caption">
+              <div><small>{project.category}</small><h3>{project.title}</h3></div>
+              <ArrowUpRight aria-hidden="true" color="#0879ed" />
+            </div>
+          </>
+        );
+        return (
+          <article className="work-card" key={project.id}>
+            {projectHref ? (
+              <a className="work-project-link" href={projectHref} target="_blank" rel="noopener noreferrer" aria-label={"Open "+project.title+" in a new tab"}>
+                {cardContent}
               </a>
-            )}
-          </div>
-          <p className="work-note">{project.summary}</p>
-        </article>
-      ))}
+            ) : cardContent}
+            <p className="work-note">{project.summary}</p>
+          </article>
+        );
+      })}
     </div>
   );
 }

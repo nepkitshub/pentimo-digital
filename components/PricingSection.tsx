@@ -5,7 +5,16 @@ import { ArrowUpRight, BadgeCheck } from "lucide-react";
 import Link from "next/link";
 import {getActiveServices} from "@/lib/site-data";
 
-type Service = { id: string; title: string; summary: string; starting_price: number | null; currency: string; price_note: string };
+type Service = { id: string; title: string; summary: string; starting_price: number | null; maximum_price:number|null; currency: string; price_note: string };
+
+function displayPrice(service:Service){
+  const min=service.starting_price;
+  const max=service.maximum_price;
+  const currency=service.currency||"NPR";
+  if(min!==null&&max!==null)return `${currency} ${Number(min).toLocaleString("en-IN")}–${Number(max).toLocaleString("en-IN")}`;
+  if(min!==null)return `From ${currency} ${Number(min).toLocaleString("en-IN")}`;
+  return "Custom quote";
+}
 
 export function PricingSection() {
   const [services, setServices] = useState<Service[]>([]);
@@ -31,13 +40,17 @@ export function PricingSection() {
           <span className="pricing-check"><BadgeCheck size={18}/></span>
           <h3>{service.title}</h3>
           <p>{service.summary}</p>
-          <div className="price-value">{service.starting_price !== null ? <><small>Starting from</small><strong>{service.currency} {Number(service.starting_price).toLocaleString("en-IN")}</strong></> : <><strong>Custom quote</strong><small>{service.price_note}</small></>}</div>
+          <div className="price-value">
+            <small>{service.starting_price!==null&&service.maximum_price!==null?"Estimated project range":service.starting_price!==null?"Starting from":"Pricing approach"}</small>
+            <strong>{displayPrice(service)}</strong>
+            <small>{service.price_note||"Final pricing is confirmed after reviewing the project scope."}</small>
+          </div>
           <Link href={`/contact?service=${encodeURIComponent(service.title)}`} className="pricing-link">Discuss this service <ArrowUpRight size={15}/></Link>
         </article>)}
         {!loaded && <div className="review-empty">Loading service pricing…</div>}
         {loaded && services.length === 0 && <div className="review-empty">Service pricing will appear here once it is available.</div>}
       </div>
-      <p className="pricing-note">No hidden package prices are shown. Ask for a tailored estimate after sharing your requirements.</p>
+      <p className="pricing-note">Prices are indicative. A confirmed quotation is shared after the project requirements are understood.</p>
     </div>
   </section>;
 }
