@@ -44,16 +44,76 @@ export function ServiceAssistant() {
     const history=[...messages,{role:"user" as const,content}].slice(-12);
     setMessages(history);setInput("");setBusy(true);
     try {
-      const response=await fetch("/api/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history})});
-      const data=await response.json() as AssistantReply & {message?:string};
-      if(!response.ok)throw new Error(data.message||"Please try again.");
-      if(requestVersion!==conversationVersion.current)return;
-      const assistantMessage:Message={role:"assistant",content:data.reply};
-      setMessages(current=>[...current,assistantMessage].slice(-14));
-      setSuggestions(data.suggestions?.length?data.suggestions:["Tell me more about the price.","What would you need from me?","How do I request a quotation?"]);
+      const response=await fetch("/api/assistant",{
+        method:"POST",
+        headers:{"Content-Type":"application/json","Accept":"text/event-stream, application/json"},
+        body:JSON.stringify({messages:history,stream:true})
+      });
+      if(!response.ok){
+        const failure=await response.json().catch(()=>null) as {message?:string}|null;
+        throw new Error(failure?.message||"Please try again.");
+      }
+
+      const contentType=response.headers.get("content-type")||"";
+      if(contentType.includes("text/event-stream")){
+        setMessages([...history,{role:"assistant",content:""}].slice(-14));
+        const reader=response.body?.getReader();
+        if(!reader)throw new Error("The live response could not be read.");
+        const decoder=new TextDecoder();
+        let buffer="";
+        let streamedText="";
+        let finished=false;
+
+        const applyEvent=(eventText:string)=>{
+          const dataLine=eventText.split(/\\r?\\n/).find(line=>line.startsWith("data:"));
+          if(!dataLine)return;
+          const raw=dataLine.slice(5).trim();
+          if(!raw)return;
+          if(raw==="[DONE]"){finished=true;return;}
+          try{
+            const payload=JSON.parse(raw) as {choices?:{delta?:{content?:string}}[]};
+            const delta=payload.choices?.[0]?.delta?.content;
+            if(typeof delta!=="string"||!delta)return;
+            streamedText+=delta;
+            if(requestVersion===conversationVersion.current){
+              setMessages(current=>{
+                const last=current[current.length-1];
+                if(last?.role==="assistant")return [...current.slice(0,-1),{...last,content:last.content+delta}];
+                return [...current,{role:"assistant",content:delta}].slice(-14);
+              });
+            }
+          }catch{/* Ignore non-JSON keep-alive frames. */}
+        };
+
+        while(!finished){
+          const {value,done}=await reader.read();
+          if(done)break;
+          buffer+=decoder.decode(value,{stream:true});
+          const frames=buffer.split(/\\r?\\n\\r?\\n/);
+          buffer=frames.pop()||"";
+          for(const frame of frames){applyEvent(frame);if(finished)break;}
+        }
+        if(buffer.trim()&&!finished)applyEvent(buffer);
+        if(requestVersion!==conversationVersion.current)return;
+        if(!streamedText.trim())throw new Error("The assistant did not return a response. Please try again.");
+        const header=response.headers.get("X-Assistant-Suggestions");
+        if(header){
+          try{const values=JSON.parse(decodeURIComponent(header)) as string[];if(values.length)setSuggestions(values)}catch{/* Keep the existing suggestions. */}
+        }
+      }else{
+        const data=await response.json() as AssistantReply & {message?:string};
+        if(requestVersion!==conversationVersion.current)return;
+        setMessages(current=>[...current,{role:"assistant",content:data.reply}].slice(-14));
+        setSuggestions(data.suggestions?.length?data.suggestions:["Tell me more about the price.","What would you need from me?","How do I request a quotation?"]);
+      }
     } catch(error) {
       if(requestVersion!==conversationVersion.current)return;
-      setMessages(current=>[...current,{role:"assistant",content:error instanceof Error?error.message:"Your message could not be sent."}]);
+      const message=error instanceof Error?error.message:"Your message could not be sent.";
+      setMessages(current=>{
+        const last=current[current.length-1];
+        if(last?.role==="assistant"&&!last.content)return [...current.slice(0,-1),{role:"assistant",content:message}];
+        return [...current,{role:"assistant",content:message}].slice(-14);
+      });
       setSuggestions(["Try again","View services","Contact the team"]);
     } finally {
       if(requestVersion===conversationVersion.current)setBusy(false);
@@ -74,7 +134,7 @@ export function ServiceAssistant() {
       <div className="assistant-widget-head"><span className="assistant-bot-icon"><Bot size={19}/></span><span><strong>How can we help?</strong><small>Services · project planning · quotations</small></span><div className="assistant-head-actions"><button type="button" aria-label="Start a new conversation" title="New conversation" onClick={resetConversation}><RotateCcw size={16}/></button><button type="button" aria-label="Close help" onClick={()=>setOpen(false)}><ChevronDown size={19}/></button></div></div>
       <div className="assistant-messages" ref={scrollRef} aria-live="polite">
         {messages.map((message,index)=><div className={`assistant-message ${message.role}`} key={index}><span>{message.role==="assistant"?"P":"YOU"}</span><p>{message.content}</p></div>)}
-        {busy&&<div className="assistant-thinking"><span className="assistant-typing-dots"><i/><i/><i/></span>Typing…</div>}
+        {busy&&<div className="assistant-thinking"><span className="assistant-typing-dots"><i/><i/><i/></span>Writing a live response…</div>}
       </div>
       <div className="assistant-suggestions">{suggestions.map((item,index)=><button key={index} type="button" onClick={()=>choose(item)} disabled={busy}>{item}</button>)}</div>
       <form className="assistant-input-row" onSubmit={sendMessage}>
