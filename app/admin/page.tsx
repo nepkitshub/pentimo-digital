@@ -4,11 +4,11 @@ import { useEffect, useState, type FormEvent, type ChangeEvent } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, ExternalLink, FileImage, Globe, Inbox, LogOut, MessageSquareQuote, Plus, RefreshCw, Save, Settings, ShieldCheck, Star, Trash2, Upload, Wallet } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
-import { clearPublicDataCache } from "@/lib/site-data";
+import { clearPublicDataCache, normalizeExternalUrl } from "@/lib/site-data";
 
 type Tab = "overview" | "content" | "services" | "portfolio" | "faqs" | "enquiries" | "reviews" | "media";
 type SettingsData = Record<string, string>;
-type Service = { id:string; slug:string; title:string; summary:string; description:string; starting_price:number|null; currency:string; price_note:string; image_url:string; is_active:boolean; sort_order:number };
+type Service = { id:string; slug:string; title:string; summary:string; description:string; starting_price:number|null; maximum_price:number|null; currency:string; price_note:string; image_url:string; is_active:boolean; sort_order:number };
 type Project = { id:string; title:string; category:string; summary:string; image_url:string; project_url:string; is_published:boolean; sort_order:number };
 type Faq = { id:string; question:string; answer:string; is_active:boolean; sort_order:number };
 type Enquiry = { id:string; name:string; email:string; phone:string; service:string; budget:string; message:string; status:string; created_at:string };
@@ -25,15 +25,15 @@ const fields = [
  {key:"work_kicker",label:"Portfolio section eyebrow",group:"Homepage sections"},
  {key:"work_heading",label:"Portfolio section heading",group:"Homepage sections"},
  {key:"work_description",label:"Portfolio section description",group:"Homepage sections",multi:true},
- {key:"partner_kicker",label:"Partnership eyebrow",group:"Homepage sections"},
- {key:"partner_heading",label:"Partnership heading",group:"Homepage sections"},
- {key:"partner_description",label:"Partnership description",group:"Homepage sections",multi:true},
- {key:"partner_tag_1",label:"Partnership label 1",group:"Homepage sections"},
- {key:"partner_tag_2",label:"Partnership label 2",group:"Homepage sections"},
- {key:"partner_tag_3",label:"Partnership label 3",group:"Homepage sections"},
- {key:"partner_tag_4",label:"Partnership label 4",group:"Homepage sections"},
- {key:"partner_image_title",label:"Partnership image title",group:"Homepage sections"},
- {key:"partner_image_caption",label:"Partnership image caption",group:"Homepage sections"},
+ {key:"partner_kicker",label:"Extended capabilities eyebrow",group:"Extended Digital Capabilities"},
+ {key:"partner_heading",label:"Extended capabilities heading",group:"Extended Digital Capabilities"},
+ {key:"partner_description",label:"Extended capabilities description",group:"Extended Digital Capabilities",multi:true},
+ {key:"partner_tag_1",label:"Capability label 1",group:"Extended Digital Capabilities"},
+ {key:"partner_tag_2",label:"Capability label 2",group:"Extended Digital Capabilities"},
+ {key:"partner_tag_3",label:"Capability label 3",group:"Extended Digital Capabilities"},
+ {key:"partner_tag_4",label:"Capability label 4",group:"Extended Digital Capabilities"},
+ {key:"partner_image_title",label:"Capabilities image title",group:"Extended Digital Capabilities"},
+ {key:"partner_image_caption",label:"Capabilities image caption",group:"Extended Digital Capabilities"},
  {key:"process_kicker",label:"Process eyebrow",group:"Homepage sections"},
  {key:"process_heading",label:"Process heading",group:"Homepage sections"},
  {key:"process_description",label:"Process introduction",group:"Homepage sections",multi:true},
@@ -86,11 +86,11 @@ const defaults:SettingsData = {
  work_kicker:"Selected projects",
  work_heading:"Good work should make you look twice.",
  work_description:"Selected projects are added by our team as work is completed and approved for display.",
- partner_kicker:"Extended digital capability",
+ partner_kicker:"Extended digital capabilities",
  partner_heading:"From creating your presence to growing it online.",
- partner_description:"Through our sister-company partnership, we can coordinate online marketing requirements alongside your website and creative work. One connected approach keeps your message, content, and campaigns aligned.",
+ partner_description:"Pentimo Digital brings together website development, creative production, content planning, and online promotion under one team. We coordinate the digital work your business needs, keeping your brand, content, and campaigns aligned.",
  partner_tag_1:"Social media",partner_tag_2:"Content planning",partner_tag_3:"Digital campaigns",partner_tag_4:"Online promotion",
- partner_image_title:"Marketing, connected.",partner_image_caption:"Coordinated with our sister-company partner",
+ partner_image_title:"One connected digital team.",partner_image_caption:"Digital capabilities by Pentimo Digital",
  process_kicker:"How we work",process_heading:"Clear thinking. Thoughtful making.",
  process_description:"Good outcomes come from a process that keeps the goal visible and collaboration straightforward.",
  process_step_1_title:"Discover",process_step_1_description:"We learn about your goals, audience, and the challenge behind the brief.",
@@ -112,7 +112,7 @@ export default function AdminPage() {
  const [projects,setProjects]=useState<Project[]>([]); const [faqs,setFaqs]=useState<Faq[]>([]);
  const [enquiries,setEnquiries]=useState<Enquiry[]>([]); const [reviews,setReviews]=useState<Review[]>([]); const [media,setMedia]=useState<Media[]>([]);
  const [newService,setNewService]=useState({title:"",summary:"",description:""});
- const [newProject,setNewProject]=useState({title:"",category:"",summary:"",image_url:"",project_url:""});
+ const [newProject,setNewProject]=useState({title:"",category:"",summary:"",image_url:"",project_url:"",is_published:true});
  const [newFaq,setNewFaq]=useState({question:"",answer:""});
  const db=()=>getSupabase();
  const say=(message:string)=>{setError("");setNotice(message)};
@@ -180,9 +180,10 @@ export default function AdminPage() {
   if(!slug){setError("The service URL must contain letters or numbers.");return}
   if(services.some(item=>item.id!==service.id&&item.slug===slug)){setError("That service URL is already in use.");return}
   if(service.starting_price!==null&&(!Number.isFinite(service.starting_price)||service.starting_price<0)){setError("The starting price must be a valid non-negative number.");return}
+  if(service.maximum_price!==null&&(!Number.isFinite(service.maximum_price)||service.maximum_price<0||service.starting_price===null||service.maximum_price<service.starting_price)){setError("The maximum price must be greater than or equal to the starting price.");return}
   const {error}=await db().from("pd_services").update({
    title:service.title.trim(),slug,summary:service.summary,description:service.description,
-   starting_price:service.starting_price,currency:service.currency||"NPR",price_note:service.price_note,
+   starting_price:service.starting_price,maximum_price:service.maximum_price,currency:service.currency||"NPR",price_note:service.price_note,
    image_url:service.image_url,is_active:service.is_active,sort_order:service.sort_order
   }).eq("id",service.id);
   if(error)setError(error.message);else{clearPublicDataCache();say(service.title+" updated.")}
@@ -198,12 +199,22 @@ export default function AdminPage() {
  }
  async function addProject(event:FormEvent<HTMLFormElement>) {
   event.preventDefault();setBusy(true);setError("");
-  try{const {error}=await db().from("pd_portfolio").insert({...newProject,is_published:false,sort_order:projects.length+1});if(error)throw error;clearPublicDataCache();setNewProject({title:"",category:"",summary:"",image_url:"",project_url:""});await loadAll();say("Project saved as a draft.")}
-  catch(reason){setError(reason instanceof Error?reason.message:"Could not add project.")}
+  const projectUrl=normalizeExternalUrl(newProject.project_url);
+  if(newProject.project_url.trim()&&!projectUrl){setError("Enter a valid project URL, such as https://example.com.");setBusy(false);return}
+  try{
+   const {error}=await db().from("pd_portfolio").insert({...newProject,project_url:projectUrl,sort_order:projects.length+1});
+   if(error)throw error;
+   clearPublicDataCache();
+   setNewProject({title:"",category:"",summary:"",image_url:"",project_url:"",is_published:true});
+   await loadAll();
+   say(newProject.is_published?"Project added and published.":"Project saved as a draft.");
+  }catch(reason){setError(reason instanceof Error?reason.message:"Could not add project.")}
   finally{setBusy(false)}
  }
  async function saveProject(project:Project) {
-  const {error}=await db().from("pd_portfolio").update({title:project.title,category:project.category,summary:project.summary,image_url:project.image_url,project_url:project.project_url,is_published:project.is_published,sort_order:project.sort_order,updated_at:new Date().toISOString()}).eq("id",project.id);
+  const projectUrl=normalizeExternalUrl(project.project_url);
+  if(project.project_url.trim()&&!projectUrl){setError("Enter a valid project URL, such as https://example.com.");return}
+  const {error}=await db().from("pd_portfolio").update({title:project.title.trim(),category:project.category,summary:project.summary,image_url:project.image_url,project_url:projectUrl,is_published:project.is_published,sort_order:project.sort_order,updated_at:new Date().toISOString()}).eq("id",project.id);
   if(error)setError(error.message);else{clearPublicDataCache();say("Project saved.");}
  }
  async function deleteProject(id:string) {
@@ -278,7 +289,7 @@ export default function AdminPage() {
 
    {tab==="content"&&<section className="admin-panel"><div className="admin-panel-head"><div><h3>Website content and settings</h3><p>Manage the copy, public contact details, branding links, social profiles and search metadata.</p></div></div>
     <form onSubmit={saveSettings}>
-     {["Homepage","Homepage sections","About","Reviews & FAQs","Footer","Contact","Social links","Branding","Chatbot","SEO"].map(group=><div className="admin-content-group" key={group}><h4>{group}</h4><div className="admin-content-fields">
+     {["Homepage","Homepage sections","Extended Digital Capabilities","About","Reviews & FAQs","Footer","Contact","Social links","Branding","Chatbot","SEO"].map(group=><div className="admin-content-group" key={group}><h4>{group}</h4><div className="admin-content-fields">
       {fields.filter(field=>field.group===group).map(field=><label className={"multi" in field&&field.multi?"span-two":""} key={field.key}>{field.label}{"multi" in field&&field.multi?<textarea rows={3} value={settings[field.key]||""} onChange={e=>setSettings(s=>({...s,[field.key]:e.target.value}))}/>:<input value={settings[field.key]||""} onChange={e=>setSettings(s=>({...s,[field.key]:e.target.value}))}/>}</label>)}
       {group==="Branding"&&<label>Upload complete logo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>void uploadSetting(e,"logo_full_url","branding")}/></label>}
      </div></div>)}
@@ -295,7 +306,8 @@ export default function AdminPage() {
       <label>URL slug<input value={service.slug} onChange={e=>updateService(service.id,"slug",e.target.value)}/></label>
       <label className="span-two">Short summary<textarea rows={2} value={service.summary} onChange={e=>updateService(service.id,"summary",e.target.value)}/></label>
       <label className="span-two">Full description<textarea rows={3} value={service.description} onChange={e=>updateService(service.id,"description",e.target.value)}/></label>
-      <label>Starting price (leave blank for custom quote)<input inputMode="decimal" value={service.starting_price===null?"":String(service.starting_price)} onChange={e=>updateService(service.id,"starting_price",e.target.value.trim()?Number(e.target.value):null)}/></label>
+      <label>Minimum / starting price<input inputMode="decimal" type="number" min="0" step="0.01" value={service.starting_price===null?"":String(service.starting_price)} onChange={e=>updateService(service.id,"starting_price",e.target.value.trim()?Number(e.target.value):null)}/></label>
+      <label>Maximum price (optional)<input inputMode="decimal" type="number" min="0" step="0.01" value={service.maximum_price===null?"":String(service.maximum_price)} onChange={e=>updateService(service.id,"maximum_price",e.target.value.trim()?Number(e.target.value):null)}/></label>
       <label>Currency<input value={service.currency} onChange={e=>updateService(service.id,"currency",e.target.value)}/></label>
       <label className="span-two">Price note<input value={service.price_note} onChange={e=>updateService(service.id,"price_note",e.target.value)}/></label>
       <label className="span-two">Image URL<input value={service.image_url} onChange={e=>updateService(service.id,"image_url",e.target.value)}/></label>
@@ -304,8 +316,8 @@ export default function AdminPage() {
     </article>)}</div>
    </section>}
 
-   {tab==="portfolio"&&<section className="admin-panel"><div className="admin-panel-head"><div><h3>Portfolio manager</h3><p>Add approved completed work. Draft projects stay hidden until published.</p></div></div>
-    <form className="admin-create-form" onSubmit={addProject}><h4><Plus size={16}/> Add a project</h4><div className="admin-content-fields"><label>Project title<input required value={newProject.title} onChange={e=>setNewProject(s=>({...s,title:e.target.value}))}/></label><label>Category<input value={newProject.category} onChange={e=>setNewProject(s=>({...s,category:e.target.value}))}/></label><label className="span-two">Description<textarea rows={2} value={newProject.summary} onChange={e=>setNewProject(s=>({...s,summary:e.target.value}))}/></label><label>Image URL<input value={newProject.image_url} onChange={e=>setNewProject(s=>({...s,image_url:e.target.value}))}/></label><label>Project URL<input value={newProject.project_url} onChange={e=>setNewProject(s=>({...s,project_url:e.target.value}))}/></label><label className="span-two">Upload project image<input type="file" accept="image/png,image/jpeg,image/webp" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{const url=await uploadFile(file,"portfolio");setNewProject(s=>({...s,image_url:url}));say("Image uploaded. Complete the project details and save.")}catch(reason){setError(reason instanceof Error?reason.message:"Upload failed.")}}}/></label></div><button className="admin-save" disabled={busy}><Plus size={15}/> Save as draft</button></form>
+   {tab==="portfolio"&&<section className="admin-panel"><div className="admin-panel-head"><div><h3>Portfolio manager</h3><p>Add completed work, publish it immediately, or keep it as a draft until it is ready.</p></div></div>
+    <form className="admin-create-form" onSubmit={addProject}><h4><Plus size={16}/> Add a project</h4><div className="admin-content-fields"><label>Project title<input required value={newProject.title} onChange={e=>setNewProject(s=>({...s,title:e.target.value}))}/></label><label>Category<input value={newProject.category} onChange={e=>setNewProject(s=>({...s,category:e.target.value}))}/></label><label className="span-two">Description<textarea rows={2} value={newProject.summary} onChange={e=>setNewProject(s=>({...s,summary:e.target.value}))}/></label><label>Image URL<input value={newProject.image_url} onChange={e=>setNewProject(s=>({...s,image_url:e.target.value}))}/></label><label>Project URL or domain<input placeholder="https://example.com" value={newProject.project_url} onChange={e=>setNewProject(s=>({...s,project_url:e.target.value}))}/></label><label className="span-two">Upload project image<input type="file" accept="image/png,image/jpeg,image/webp" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{const url=await uploadFile(file,"portfolio");setNewProject(s=>({...s,image_url:url}));say("Image uploaded. Complete the project details and save.")}catch(reason){setError(reason instanceof Error?reason.message:"Upload failed.")}}}/></label><label className="admin-toggle publish-immediately"><input type="checkbox" checked={newProject.is_published} onChange={e=>setNewProject(s=>({...s,is_published:e.target.checked}))}/> Publish immediately — show this project on the website</label></div><button className="admin-save" disabled={busy}><Plus size={15}/> {newProject.is_published?"Add & publish project":"Save as draft"}</button></form>
     <div className="admin-project-list">{projects.map(project=><article className="admin-service-editor" key={project.id}><div className="admin-editor-title"><h4>{project.title}</h4><label className="admin-toggle"><input type="checkbox" checked={project.is_published} onChange={e=>updateProject(project.id,"is_published",e.target.checked)}/> Published</label></div><div className="admin-content-fields"><label>Title<input value={project.title} onChange={e=>updateProject(project.id,"title",e.target.value)}/></label><label>Category<input value={project.category} onChange={e=>updateProject(project.id,"category",e.target.value)}/></label><label className="span-two">Description<textarea rows={2} value={project.summary} onChange={e=>updateProject(project.id,"summary",e.target.value)}/></label><label>Image URL<input value={project.image_url} onChange={e=>updateProject(project.id,"image_url",e.target.value)}/></label><label>Project URL<input value={project.project_url} onChange={e=>updateProject(project.id,"project_url",e.target.value)}/></label></div><div className="admin-row-actions"><button className="admin-save" onClick={()=>void saveProject(project)}><Save size={14}/> Save project</button><button className="admin-delete" onClick={()=>void deleteProject(project.id)}><Trash2 size={14}/> Delete</button></div></article>)}</div>
    </section>}
 
