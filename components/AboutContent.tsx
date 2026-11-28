@@ -3,7 +3,7 @@
 import { useEffect,useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight,Compass,Layers,MessageCircle,Rocket,Handshake } from "lucide-react";
-import { getSupabase } from "@/lib/supabase";
+import {getSiteSettings} from "@/lib/site-data";
 
 type Settings=Record<string,string>;
 
@@ -16,7 +16,7 @@ const values=[
 
 export function AboutContent(){
  const [settings,setSettings]=useState<Settings>({});
- useEffect(()=>{let active=true;getSupabase().from("pd_site_settings").select("settings").eq("id",1).maybeSingle().then(({data})=>{if(active&&data?.settings)setSettings(data.settings as Settings)}).then(undefined,()=>undefined);return()=>{active=false}},[]);
+ useEffect(()=>{let active=true;getSiteSettings().then(data=>{if(active)setSettings(data as Settings)});return()=>{active=false}},[]);
  return <><section className="page-hero"><div className="container"><div className="eyebrow">A little about Pentimo</div><h1>{settings.about_title||"Technology with"}<br/><span className="gradient-text">a creative point of view.</span></h1><p>{settings.about_description||"Pentimo Digital brings digital craft and creative thinking together to help people and businesses present ideas, communicate clearly, and build with confidence."}</p></div></section>
  <section className="section"><div className="container"><div className="section-head"><div><div className="section-kicker">Our approach</div><h2>Thoughtful work.<br/><span className="gradient-text">Useful outcomes.</span></h2></div><p>We believe good digital work should solve a real problem, make the message clearer, and be easy for people to use.</p></div>
  <div className="content-grid">{values.map(({icon:Icon,title,text})=><article className="content-card" key={title}><span className="service-icon"><Icon size={23}/></span><h3>{title}</h3><p>{text}</p></article>)}</div>
