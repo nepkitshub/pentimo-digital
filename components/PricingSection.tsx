@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, BadgeCheck } from "lucide-react";
 import Link from "next/link";
-import { getSupabase } from "@/lib/supabase";
+import {getActiveServices} from "@/lib/site-data";
 
 type Service = { id: string; title: string; summary: string; starting_price: number | null; currency: string; price_note: string };
 
@@ -12,18 +12,12 @@ export function PricingSection() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    try {
-      getSupabase().from("pd_services").select("id,title,summary,starting_price,currency,price_note")
-        .eq("is_active", true).order("sort_order", { ascending: true })
-        .then(({ data, error }) => {
-          if (active && !error && data) setServices(data as Service[]);
-          if (active) setLoaded(true);
-        });
-    } catch {
-      setLoaded(true);
-    }
-    return () => { active = false; };
+    let active=true;
+    getActiveServices().then(data=>{
+      if(active)setServices(data);
+      if(active)setLoaded(true);
+    });
+    return()=>{active=false};
   }, []);
 
   return <section className="section pricing-section" id="pricing">
