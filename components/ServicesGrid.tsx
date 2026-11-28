@@ -26,11 +26,10 @@ export function ServicesGrid({limit}:{limit?:number}){
  const [items,setItems]=useState<Service[]>(initialServices);
  useEffect(()=>{
   let active=true;
-  getSupabase().from("pd_services").select("id,slug,title,summary,image_url,starting_price,currency,price_note,sort_order").eq("is_active",true).order("sort_order")
-   .then(({data,error})=>{
-    if(!active||error||!data?.length)return;
-    setItems((data as Service[]).map(item=>({...item,image_url:item.image_url||imageBySlug[item.slug]||""})));
-   }).catch(()=>undefined);
+  getActiveServices().then(data=>{
+   if(!active||!data.length)return;
+   setItems(data.map(item=>({...item,image_url:item.image_url||imageBySlug[item.slug]||""})));
+  },()=>undefined);
   return()=>{active=false};
  },[]);
  const shown=limit?items.slice(0,limit):items;
