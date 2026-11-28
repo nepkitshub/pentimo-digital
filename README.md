@@ -15,21 +15,31 @@ Open `/admin` and sign in with an authorized administrator account.
 
 The portal manages:
 - Homepage and About content
-- Contact details, social links, footer information, SEO metadata and logo images
+- Contact details, social links, footer information, SEO metadata and the complete brand logo
 - Services, detail-page content, service images, visibility and prices
 - Portfolio projects and publication status
 - FAQs
-- Customer enquiries and enquiry status
+- Customer enquiries, contact phone numbers and enquiry status
 - Customer reviews and publication approval
 - Uploaded images in the Supabase Storage media library
 
 ## Stack
 Next.js App Router, React, TypeScript, Supabase PostgreSQL/Auth/Storage, and Vercel.
 
-## Required environment
+## Environment
+
+Required:
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-- Optional `OPENAI_API_KEY` for generative chatbot responses. Without this key the assistant uses a multi-turn service guide and retains the visible conversation history.
 
-## Security
-All Pentimo content tables use Row Level Security. Public visitors can submit enquiries and reviews but cannot read private submissions or manage website content. Admin functions require an authenticated email present in `pd_admins`.
+Optional:
+- `OPENAI_API_KEY`: enables generative multi-turn responses in the floating assistant. Without it, the assistant uses the built-in service guide.
+- `RESEND_API_KEY`, `CONTACT_TO_EMAIL`, and `CONTACT_FROM_EMAIL`: enable email notifications after a project enquiry has been stored in Supabase. The form still records the enquiry if email delivery is not configured.
+- `NEXT_PUBLIC_SITE_URL`: canonical public website origin for metadata and sitemap. Defaults to the production Vercel domain.
+
+Copy `.env.example` to `.env.local` for local development. Never commit real credentials.
+
+## Database security
+Pentimo content tables use Row Level Security. Anonymous visitors can read only active services, active FAQs, published portfolio projects and approved reviews. Only authenticated administrators listed in `pd_admins` can manage site content, private enquiries, reviews, and uploaded assets.
+
+The SQL policy hardening is documented in `supabase/migrations/20261128_harden_pentimo_rls.sql`.

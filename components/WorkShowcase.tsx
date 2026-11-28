@@ -23,7 +23,7 @@ export function WorkShowcase({ limit }: { limit?: number }) {
 
   return (
     <div className="work-grid work-grid-expanded">
-      {projects.slice(0, limit).map((project) => (
+      {projects.slice(0, limit ?? projects.length).map((project) => (
         <article className="work-card" key={project.id}>
           <div className="work-art work-image-wrap">
             {project.image_url && <img src={project.image_url} alt={project.title} loading="lazy" decoding="async" />}
