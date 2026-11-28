@@ -83,7 +83,7 @@ export default function ServiceDetailPage(){
     if(!active||!data)return;
     const row=data as Service;
     setService({...row,image_url:row.image_url||fallback?.image||"",description:row.description||fallback?.intro||""});
-   }).catch(()=>undefined);
+   },()=>undefined);
   return()=>{active=false};
  },[slug]);
 
