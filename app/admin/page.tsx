@@ -111,7 +111,7 @@ export default function AdminPage() {
  const [settings,setSettings]=useState<SettingsData>(defaults); const [services,setServices]=useState<Service[]>([]);
  const [projects,setProjects]=useState<Project[]>([]); const [faqs,setFaqs]=useState<Faq[]>([]);
  const [enquiries,setEnquiries]=useState<Enquiry[]>([]); const [reviews,setReviews]=useState<Review[]>([]); const [media,setMedia]=useState<Media[]>([]);
- const [newService,setNewService]=useState({title:"",summary:"",description:""});
+ const [newService,setNewService]=useState({title:"",summary:"",description:"",starting_price:null as number|null,maximum_price:null as number|null});
  const [newProject,setNewProject]=useState({title:"",category:"",summary:"",image_url:"",project_url:"",is_published:true});
  const [newFaq,setNewFaq]=useState({question:"",answer:""});
  const db=()=>getSupabase();
@@ -193,7 +193,9 @@ export default function AdminPage() {
   const slug=newService.title.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
   if(!slug){setError("Use a service title containing English letters or numbers to create its URL.");setBusy(false);return}
   if(services.some(service=>service.slug===slug)){setError("A service with this URL slug already exists. Use a distinct title.");setBusy(false);return}
-  try{const {error}=await db().from("pd_services").insert({...newService,slug,price_note:"Custom quote based on project scope",currency:"NPR",is_active:true,sort_order:services.length+1});if(error)throw error;clearPublicDataCache();setNewService({title:"",summary:"",description:""});await loadAll();say("Service added.")}
+  if(newService.starting_price!==null&&(!Number.isFinite(newService.starting_price)||newService.starting_price<0)){setError("The minimum price must be a valid non-negative number.");setBusy(false);return}
+  if(newService.maximum_price!==null&&(!Number.isFinite(newService.maximum_price)||newService.maximum_price<0||newService.starting_price===null||newService.maximum_price<newService.starting_price)){setError("The maximum price must be greater than or equal to the minimum price.");setBusy(false);return}
+  try{const {error}=await db().from("pd_services").insert({...newService,slug,price_note:"Custom quote based on project scope",currency:"NPR",is_active:true,sort_order:services.length+1});if(error)throw error;clearPublicDataCache();setNewService({title:"",summary:"",description:"",starting_price:null,maximum_price:null});await loadAll();say("Service added.")}
   catch(reason){setError(reason instanceof Error?reason.message:"Could not add service.")}
   finally{setBusy(false)}
  }
@@ -298,7 +300,7 @@ export default function AdminPage() {
    </section>}
 
    {tab==="services"&&<section className="admin-panel"><div className="admin-panel-head"><div><h3>Services and pricing</h3><p>Each service opens its own page. Edit copy, imagery, URL, starting price and visibility.</p></div><span>{services.length} services</span></div>
-    <form className="admin-create-form" onSubmit={addService}><h4><Plus size={16}/> Add a service</h4><div className="admin-content-fields"><label>Service title<input required value={newService.title} onChange={e=>setNewService(s=>({...s,title:e.target.value}))}/></label><label>Short summary<input required value={newService.summary} onChange={e=>setNewService(s=>({...s,summary:e.target.value}))}/></label><label className="span-two">Description<textarea rows={3} value={newService.description} onChange={e=>setNewService(s=>({...s,description:e.target.value}))}/></label></div><button className="admin-save" disabled={busy}><Plus size={15}/> Add service</button></form>
+    <form className="admin-create-form" onSubmit={addService}><h4><Plus size={16}/> Add a service</h4><div className="admin-content-fields"><label>Service title<input required value={newService.title} onChange={e=>setNewService(s=>({...s,title:e.target.value}))}/></label><label>Short summary<input required value={newService.summary} onChange={e=>setNewService(s=>({...s,summary:e.target.value}))}/></label><label className="span-two">Description<textarea rows={3} value={newService.description} onChange={e=>setNewService(s=>({...s,description:e.target.value}))}/></label><label>Minimum / starting price (optional)<input type="number" min="0" step="0.01" value={newService.starting_price===null?"":String(newService.starting_price)} onChange={e=>setNewService(s=>({...s,starting_price:e.target.value.trim()?Number(e.target.value):null}))}/></label><label>Maximum price (optional)<input type="number" min="0" step="0.01" value={newService.maximum_price===null?"":String(newService.maximum_price)} onChange={e=>setNewService(s=>({...s,maximum_price:e.target.value.trim()?Number(e.target.value):null}))}/></label></div><button className="admin-save" disabled={busy}><Plus size={15}/> Add service</button></form>
     <div className="admin-service-list">{services.map(service=><article className="admin-service-editor" key={service.id}>
      <div className="admin-editor-title"><div><h4>{service.title}</h4><small>/services/{service.slug}</small></div><label className="admin-toggle"><input type="checkbox" checked={service.is_active} onChange={e=>updateService(service.id,"is_active",e.target.checked)}/> Visible on website</label></div>
      <div className="admin-content-fields">
