@@ -54,6 +54,9 @@ const fields = [
  {key:"faqs_heading",label:"FAQ section heading (use a line break for two lines)",group:"Reviews & FAQs",multi:true},
  {key:"faqs_description",label:"FAQ section description",group:"Reviews & FAQs",multi:true},
  {key:"footer_tagline",label:"Footer tagline",group:"Footer"},
+ {key:"assistant_greeting",label:"Chat welcome message",group:"Chatbot",multi:true},
+ {key:"assistant_tone",label:"Chat response style",group:"Chatbot"},
+ {key:"assistant_contact_prompt",label:"Quotation handoff message",group:"Chatbot",multi:true},
  {key:"contact_email",label:"Public email",group:"Contact"},
  {key:"contact_phone",label:"Public phone",group:"Contact"},
  {key:"contact_address",label:"Office address",group:"Contact"},
@@ -74,6 +77,9 @@ const defaults:SettingsData = {
  about_title:"Technology with a creative point of view.",
  about_description:"Pentimo Digital brings digital craft and creative thinking together to help people and businesses present ideas, communicate clearly, and build with confidence.",
  footer_tagline:"Design with purpose. Build with precision. Create what’s next.",
+ assistant_greeting:"Hi! Tell me what you’re working on. I can help you compare services, understand project costs, and plan your next step.",
+ assistant_tone:"Clear, helpful, professional and conversational",
+ assistant_contact_prompt:"Would you like to share your project details so our team can prepare a quotation?",
  services_kicker:"What we do",
  services_heading:"One creative partner. More ways forward.",
  services_description:"From the first sketch to the final campaign, Pentimo Digital helps connect your brand, website, content, and online presence.",
@@ -264,7 +270,7 @@ export default function AdminPage() {
 
    {tab==="content"&&<section className="admin-panel"><div className="admin-panel-head"><div><h3>Website content and settings</h3><p>Manage the copy, public contact details, branding links, social profiles and search metadata.</p></div></div>
     <form onSubmit={saveSettings}>
-     {["Homepage","Homepage sections","About","Reviews & FAQs","Footer","Contact","Social links","Branding","SEO"].map(group=><div className="admin-content-group" key={group}><h4>{group}</h4><div className="admin-content-fields">
+     {["Homepage","Homepage sections","About","Reviews & FAQs","Footer","Contact","Social links","Branding","Chatbot","SEO"].map(group=><div className="admin-content-group" key={group}><h4>{group}</h4><div className="admin-content-fields">
       {fields.filter(field=>field.group===group).map(field=><label className={"multi" in field&&field.multi?"span-two":""} key={field.key}>{field.label}{"multi" in field&&field.multi?<textarea rows={3} value={settings[field.key]||""} onChange={e=>setSettings(s=>({...s,[field.key]:e.target.value}))}/>:<input value={settings[field.key]||""} onChange={e=>setSettings(s=>({...s,[field.key]:e.target.value}))}/>}</label>)}
       {group==="Branding"&&<><label>Upload logo symbol<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>void uploadSetting(e,"logo_mark_url","branding")}/></label><label>Upload wordmark<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>void uploadSetting(e,"logo_wordmark_url","branding")}/></label></>}
      </div></div>)}
