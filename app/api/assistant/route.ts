@@ -2,7 +2,7 @@ import {NextResponse} from "next/server";
 
 export const runtime="nodejs";
 type ChatMessage={role:"user"|"assistant";content:string};
-type ServiceRow={title:string;summary:string;starting_price:number|null;currency:string;price_note:string};
+type ServiceRow={title:string;summary:string;description:string;starting_price:number|null;currency:string;price_note:string};
 type FaqRow={question:string;answer:string};
 
 async function readPublicRows<T>(table:string,select:string,filters:string):Promise<T[]>{
@@ -14,7 +14,7 @@ async function readPublicRows<T>(table:string,select:string,filters:string):Prom
  }catch{return []}
 }
 async function getServices():Promise<ServiceRow[]>{
- return readPublicRows<ServiceRow>("pd_services","title,summary,starting_price,currency,price_note","is_active=eq.true&order=sort_order.asc");
+ return readPublicRows<ServiceRow>("pd_services","title,summary,description,starting_price,currency,price_note","is_active=eq.true&order=sort_order.asc");
 }
 async function getFaqs():Promise<FaqRow[]>{
  return readPublicRows<FaqRow>("pd_faqs","question,answer","is_active=eq.true&order=sort_order.asc");
@@ -53,7 +53,7 @@ function guidedReply(messages:ChatMessage[],services:ServiceRow[],faqs:FaqRow[],
  const topic=inferTopic(messages);
  const users=messages.filter(m=>m.role==="user").map(m=>m.content);
  const previousUser=users.length>1?users[users.length-2]:"";
- const serviceNotes=services.map(s=>s.title+": "+(s.starting_price!==null?"from "+s.currency+" "+Number(s.starting_price).toLocaleString("en-IN"):s.price_note)).join("; ");
+ const serviceNotes=services.map(s=>s.title+": "+s.summary+" "+(s.description||"")+" "+(s.starting_price!==null?"from "+s.currency+" "+Number(s.starting_price).toLocaleString("en-IN"):s.price_note)).join("; ");
  const words=t.split(/\W+/).filter(x=>x.length>4);
  const faq=faqs.find(f=>words.some(word=>f.question.toLowerCase().includes(word)));
  if(faq)return faq.answer;
@@ -102,9 +102,9 @@ export async function POST(request:Request){
   const suggestions=suggestionsFor(latest,topic);
   const apiKey=process.env.OPENAI_API_KEY;
   if(!apiKey)return NextResponse.json({reply:fallback,suggestions,mode:"guide" as const});
-  const serviceContext=services.map(s=>"- "+s.title+": "+s.summary+"; "+(s.starting_price!==null?"from "+s.currency+" "+s.starting_price:s.price_note)).join("\n");
+  const serviceContext=services.map(s=>"- "+s.title+": "+s.summary+"\n  What we do: "+(s.description||"Discuss the exact scope with our team.")+"\n  Pricing: "+(s.starting_price!==null?"from "+s.currency+" "+s.starting_price:s.price_note)).join("\n");
   const faqContext=faqs.map(f=>"Q: "+f.question+"\nA: "+f.answer).join("\n");
-  const systemPrompt="You are the Pentimo Digital website project consultant. You are in an ongoing conversation, not a one-question FAQ bot. Treat all supplied messages as the conversation history and resolve short follow-ups such as 'what about price?', 'tell me more', 'is that included?', 'how long?', and 'what else?' using previous messages. Never reset the conversation or repeat the greeting after the first turn. Remember the visitor’s service choice, goals, budget, requirements, constraints and timeline. Answer the exact latest question first, then add useful context. Ask at most one relevant follow-up question at a time. If the visitor changes topic, follow the new topic. Offer comparisons and practical next steps when requested. Never invent fixed prices, discounts, client results, guarantees, addresses, delivery dates or portfolio projects. If no numeric starting price is listed, explain that a custom quote is prepared after scope review. Services include web development, graphic design, video editing and digital solutions. Online marketing is coordinated through a sister-company partner; do not claim it is fulfilled directly by Pentimo. Keep answers natural, specific and concise, not robotic or overly sales-focused. Do not describe yourself as an AI. Service records:\n"+serviceContext+"\nFAQs:\n"+faqContext+"\nPreferred response style: "+(settings.assistant_tone||"clear, helpful, professional and conversational")+".";
+  const systemPrompt="You are the Pentimo Digital project consultant and service guide. You are in an ongoing conversation, not a one-question FAQ bot. Treat all supplied messages as the conversation history and resolve short follow-ups such as 'what about price?', 'tell me more', 'is that included?', 'how long?', and 'what else?' using previous messages. Never reset the conversation or repeat the greeting after the first turn. Remember the visitor’s service choice, goals, budget, requirements, constraints and timeline. Answer the exact latest question first, then add useful context. Ask at most one relevant follow-up question at a time. If the visitor changes topic, follow the new topic. Offer comparisons and practical next steps when requested. Never invent fixed prices, discounts, client results, guarantees, addresses, delivery dates or portfolio projects. If no numeric starting price is listed, explain that a custom quote is prepared after scope review. Give detailed, accurate guidance on each service: Web Development includes business websites, landing pages, portfolios, e-commerce, custom web applications, forms, booking, CMS options, SEO structure and integrations. Graphic Design includes logo systems, identity, colour and typography, social media, campaign designs, print items, presentations, packaging and website graphics. Video Editing includes reels, product/promotional videos, long-form edits, captions, titles, colour, sound and motion graphics. Digital Solutions includes workflow automation, APIs, dashboards, forms, reporting and technical consultation. Online marketing is coordinated through a sister-company partner; never claim it is fulfilled directly by Pentimo. Keep answers natural, specific and concise, not robotic or overly sales-focused. Do not describe yourself as an AI. Service records:\n"+serviceContext+"\nFAQs:\n"+faqContext+"\nPreferred response style: "+(settings.assistant_tone||"clear, helpful, professional and conversational")+".";
   const response=await fetch("https://api.openai.com/v1/chat/completions",{
    method:"POST",headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},
    body:JSON.stringify({model:"gpt-4.1-mini",temperature:0.5,max_tokens:650,messages:[{role:"system",content:systemPrompt},...messages]}),cache:"no-store"
