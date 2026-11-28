@@ -37,7 +37,7 @@ export function getActiveServices(): Promise<PublicService[]> {
   if (!isFresh(servicesCache)) {
     const promise = Promise.resolve()
       .then(() => getSupabase().from("pd_services")
-        .select("id,slug,title,summary,description,image_url,starting_price,currency,price_note,sort_order")
+        .select("id,slug,title,summary,description,image_url,starting_price,maximum_price,currency,price_note,sort_order")
         .eq("is_active", true).order("sort_order"))
       .then(({ data }) => (data || []) as PublicService[])
       .catch(() => []);
@@ -69,6 +69,20 @@ export function getPublishedProjects(): Promise<PublicProject[]> {
     projectsCache = { promise, expiresAt: Date.now() + CACHE_TTL_MS };
   }
   return projectsCache.promise;
+}
+
+export function normalizeExternalUrl(value: string): string {
+  const raw=value.trim();
+  if(!raw)return "";
+  if(/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)&&!/^https?:\\/\\//i.test(raw))return "";
+  const candidate=/^https?:\\/\\//i.test(raw)?raw:`https://${raw}`;
+  try{
+    const parsed=new URL(candidate);
+    if(parsed.protocol!=="http:"&&parsed.protocol!=="https:")return "";
+    return parsed.toString();
+  }catch{
+    return "";
+  }
 }
 
 export function clearPublicDataCache() {
