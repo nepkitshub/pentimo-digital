@@ -1,38 +1,42 @@
-# Pentimo Digital Website
+# Pentimo Digital
 
-Responsive agency website for Pentimo Digital, built with Next.js App Router, React, and TypeScript.
+Responsive multi-page website for Pentimo Digital, a creative technology and digital services company.
 
-## Project source
+## Stack
 
-The complete application source and public assets are stored in `pentimo-source-deploy.tar.gz` at the repository root. Vercel's build step extracts this archive before installing dependencies and building the Next.js app.
+- Next.js App Router
+- React and TypeScript
+- Custom responsive CSS
+- Lucide icons
+- Resend for contact-form email delivery
 
 ## Pages
 
-- `/` — Home
-- `/services` — Services
-- `/work` — Illustrative concept showcase (not client work)
-- `/about` — About Pentimo
-- `/contact` — Enquiry form
+- `/` — Homepage
+- `/services` — Web development, graphic design, video editing, and digital solutions
+- `/work` — Concept showcase, explicitly not represented as client work
+- `/about` — Company positioning and approach
+- `/contact` — Project enquiry form
 
 ## Local development
 
-Extract the source archive into the repository root, then run:
+Use Node.js 20.9 or later.
 
 ```bash
 npm install
 npm run dev
 ```
 
-## Contact form
+## Contact form setup
 
-Email delivery uses Resend. Configure `RESEND_API_KEY`, `CONTACT_TO_EMAIL`, and `CONTACT_FROM_EMAIL` in Vercel before enabling enquiry delivery. The form reports that email delivery is not configured when those values are absent.
+Add these environment variables in Vercel to activate delivery:
 
-## Deployment
+- `RESEND_API_KEY`
+- `CONTACT_TO_EMAIL`
+- `CONTACT_FROM_EMAIL`
 
-Vercel project: `pentimo-digital-website` (Git-connected).
-
-The Vercel build command extracts `pentimo-source-deploy.tar.gz`, installs dependencies, then runs `next build`.
+The sending domain must be verified with Resend. Without these values, the form explicitly reports that delivery is not configured.
 
 ## Before public launch
 
-Add confirmed company contact details and social links in `lib/site.ts`; configure Resend; replace concept showcase material with approved work. No client testimonials, metrics, or client relationships are fabricated.
+Update the official company email, phone, location, and social links after they are confirmed. Replace the illustrative portfolio concepts with real approved projects. No client relationships, testimonials, metrics, or registrations are fabricated.
