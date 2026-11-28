@@ -42,7 +42,8 @@ export function Header(){
    document.removeEventListener("keydown",closeOnEscape);
   };
  },[open]);
- return <header className="site-header">
+ return <>
+  <header className="site-header">
   <div className="nav-wrap">
    <Brand/>
    <nav className="nav-links" aria-label="Primary navigation">
@@ -53,6 +54,7 @@ export function Header(){
     {open?<X size={23} strokeWidth={2}/>:<Menu size={25} strokeWidth={2}/>}<span className="menu-toggle-label">{open?"Close":"Menu"}</span>
    </button>
   </div>
+ </header>
   {open&&<div className="site-menu-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setOpen(false)}}>
    <nav id="site-menu" className="site-menu" aria-label="All website sections" onClick={event=>event.stopPropagation()}>
     <div className="site-menu-head"><span>Explore Pentimo</span><button type="button" aria-label="Close menu" onClick={()=>setOpen(false)}><X size={19}/></button></div>
@@ -60,5 +62,5 @@ export function Header(){
     <Link className="site-menu-cta" href="/contact" onClick={()=>setOpen(false)}>Let’s discuss your project <ArrowUpRight size={16}/></Link>
    </nav>
   </div>}
- </header>;
+ </>;
 }
