@@ -1,52 +1,35 @@
 # Pentimo Digital
 
-Responsive multi-page website for Pentimo Digital, a creative technology and digital services company.
+Public website and content management portal for Pentimo Digital.
+
+## Website
+- Home: service overview, selected projects, reviews, FAQs
+- Services: individually addressable service detail pages and pricing information
+- Our work: published portfolio entries
+- About: company information
+- Contact: project enquiries
+- Help: conversational service assistant available through the floating help button
+
+## Admin portal
+Open `/admin` and sign in with an authorized administrator account.
+
+The portal manages:
+- Homepage and About content
+- Contact details, social links, footer information, SEO metadata and logo images
+- Services, detail-page content, service images, visibility and prices
+- Portfolio projects and publication status
+- FAQs
+- Customer enquiries and enquiry status
+- Customer reviews and publication approval
+- Uploaded images in the Supabase Storage media library
 
 ## Stack
+Next.js App Router, React, TypeScript, Supabase PostgreSQL/Auth/Storage, and Vercel.
 
-- Next.js App Router
-- React and TypeScript
-- Custom responsive CSS
-- Lucide icons
-- Resend for contact-form email delivery
+## Required environment
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- Optional `OPENAI_API_KEY` for generative chatbot responses. Without this key the assistant uses a multi-turn service guide and retains the visible conversation history.
 
-## Pages
-
-- `/` — Homepage
-- `/services` — Web development, graphic design, video editing, online marketing through a sister-company partnership, and digital solutions
-- `/work` — Illustrative showcase, explicitly not represented as client work
-- `/about` — Company positioning, approach, and partner-enabled marketing support
-- `/contact` — Project enquiry form
-
-## Local development
-
-Use Node.js 20.9 or later.
-
-```bash
-npm install
-npm run dev
-```
-
-## Contact form setup
-
-Add these environment variables in Vercel to activate delivery:
-
-- `RESEND_API_KEY`
-- `CONTACT_TO_EMAIL`
-- `CONTACT_FROM_EMAIL`
-
-The sending domain must be verified with Resend. Without these values, the form explicitly reports that delivery is not configured.
-
-## Photography
-
-Website photography is served from Unsplash's image CDN and is used under the [Unsplash License](https://unsplash.com/license), which permits commercial and non-commercial use. Photographer credits:
-
-- Web/design workspace: [Erick Chévez](https://unsplash.com/@vuodesign)
-- Graphic design colour planning: [Andy Brown](https://unsplash.com/@basallt)
-- Video editing workspace: [TourBox](https://unsplash.com/@tourbox)
-- Social media and marketing: [Swello](https://unsplash.com/@getswello)
-- Software development workstation: [Bayu Syaits](https://unsplash.com/)
-
-## Before public launch
-
-Update the official company email, phone, location, sister-company name, and social links once confirmed. Replace illustrative portfolio references with approved client work. No client relationships, testimonials, metrics, or registrations are fabricated.
+## Security
+All Pentimo content tables use Row Level Security. Public visitors can submit enquiries and reviews but cannot read private submissions or manage website content. Admin functions require an authenticated email present in `pd_admins`.

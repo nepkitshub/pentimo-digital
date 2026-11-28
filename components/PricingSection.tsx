@@ -26,7 +26,7 @@ export function PricingSection() {
     return () => { active = false; };
   }, []);
 
-  return <section className="section pricing-section">
+  return <section className="section pricing-section" id="pricing">
     <div className="container">
       <div className="section-head">
         <div><div className="section-kicker">Transparent project planning</div><h2>Know what shapes<br/><span className="gradient-text">your project cost.</span></h2></div>

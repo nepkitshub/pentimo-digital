@@ -1,68 +1,65 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Bot, LoaderCircle, Send, Sparkles } from "lucide-react";
+import { Bot, ChevronDown, MessageCircle, Send, Sparkles, X } from "lucide-react";
 
-type ChatMessage = { role: "user" | "assistant"; content: string };
+type Message={role:"user"|"assistant";content:string};
+type AssistantReply={reply:string;suggestions?:string[];mode?:"ai"|"guide"};
 
-const starters = ["How much does a website cost?", "Which service is right for my business?", "Can I combine design and development?"];
+const starters=["What services do you offer?","How is a website priced?","I need help choosing a service."];
 
 export function ServiceAssistant() {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    { role: "assistant", content: "Hello! I can help you understand Pentimo’s services, project costs, and the best next step. What are you planning to create?" }
-  ]);
-  const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<"ai" | "guide" | "unknown">("unknown");
+  const [open,setOpen]=useState(false);
+  const [messages,setMessages]=useState<Message[]>([{role:"assistant",content:"Hi! Tell me what you’re working on. I can help you compare services, understand project costs, or figure out the best next step."}]);
+  const [input,setInput]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [suggestions,setSuggestions]=useState(starters);
+  const scrollRef=useRef<HTMLDivElement>(null);
+  useEffect(()=>{if(open)scrollRef.current?.scrollTo({top:scrollRef.current.scrollHeight,behavior:"smooth"})},[messages,open,busy]);
+  useEffect(()=>{if(!open)return;const old=document.body.style.overflow;document.body.style.overflow="hidden";return()=>{document.body.style.overflow=old}},[open]);
 
-  async function sendMessage(event?: FormEvent<HTMLFormElement>, prompt?: string) {
+  async function sendMessage(event?:FormEvent<HTMLFormElement>,prompt?:string) {
     event?.preventDefault();
-    const content = (prompt ?? input).trim();
-    if (!content || busy) return;
-    setInput("");
-    setMessages(current => [...current, { role: "user", content }]);
-    setBusy(true);
+    const content=(prompt??input).trim();
+    if(!content||busy)return;
+    const history=[...messages,{role:"user" as const,content}].slice(-12);
+    setMessages(history);setInput("");setBusy(true);
     try {
-      const response = await fetch("/api/assistant", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: content })
-      });
-      const data = await response.json() as { reply?: string; mode?: "ai" | "guide"; message?: string };
-      if (!response.ok) throw new Error(data.message || "The assistant is unavailable right now.");
-      setMode(data.mode || "guide");
-      setMessages(current => [...current, { role: "assistant", content: data.reply || "Please share a little more about your project." }]);
-    } catch (error) {
-      setMessages(current => [...current, { role: "assistant", content: error instanceof Error ? error.message : "Please try again, or send us a project enquiry." }]);
-    } finally {
-      setBusy(false);
-    }
+      const response=await fetch("/api/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history})});
+      const data=await response.json() as AssistantReply & {message?:string};
+      if(!response.ok)throw new Error(data.message||"Please try again.");
+      setMessages(current=>[...current,{role:"assistant",content:data.reply}].slice(-14));
+      setSuggestions(data.suggestions?.length?data.suggestions:["Tell me more about the price.","What would you need from me?","How do I request a quotation?"]);
+    } catch(error) {
+      setMessages(current=>[...current,{role:"assistant",content:error instanceof Error?error.message:"Your message could not be sent."}]);
+      setSuggestions(["Try again","View services","Contact the team"]);
+    } finally {setBusy(false)}
   }
 
-  return <section className="section assistant-section" id="service-assistant">
-    <div className="container assistant-layout">
-      <div className="assistant-copy">
-        <div className="eyebrow">A little help, right when you need it</div>
-        <h2>Not sure where<br/>to <span className="gradient-text">start?</span></h2>
-        <p>Ask about our web development, graphic design, video editing, digital solutions, or partner-enabled online marketing. You can also ask how project costs are estimated.</p>
-        <div className="assistant-points"><span><Sparkles size={16}/> Service guidance</span><span><Sparkles size={16}/> Cost expectations</span><span><Sparkles size={16}/> Project next steps</span></div>
-        <Link href="/contact" className="assistant-contact-link">Prefer a direct conversation? Contact the team <ArrowUpRight size={16}/></Link>
+  function choose(prompt:string) {
+    if(prompt==="View services"){window.location.href="/services";return}
+    if(prompt==="Contact the team"){window.location.href="/contact";return}
+    void sendMessage(undefined,prompt);
+  }
+
+  return <>
+    <button className={`help-fab ${open?"help-fab-open":""}`} type="button" aria-label={open?"Close Pentimo help":"Chat with Pentimo"} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
+      {open?<X size={20}/>:<MessageCircle size={21}/>}<span>{open?"Close":"Need help?"}</span>
+    </button>
+    {open && <div className="assistant-popover" role="dialog" aria-label="Pentimo service assistant">
+      <div className="assistant-widget-head"><span className="assistant-bot-icon"><Bot size={19}/></span><span><strong>How can we help?</strong><small>Services · project planning · quotations</small></span><button type="button" aria-label="Close help" onClick={()=>setOpen(false)}><ChevronDown size={19}/></button></div>
+      <div className="assistant-messages" ref={scrollRef} aria-live="polite">
+        {messages.map((message,index)=><div className={`assistant-message ${message.role}`} key={index}><span>{message.role==="assistant"?"P":"YOU"}</span><p>{message.content}</p></div>)}
+        {busy&&<div className="assistant-thinking"><span className="assistant-typing-dots"><i/><i/><i/></span>Typing…</div>}
       </div>
-      <div className="assistant-widget">
-        <div className="assistant-widget-head"><span className="assistant-bot-icon"><Bot size={19}/></span><span><strong>Pentimo service guide</strong><small>{mode === "ai" ? "AI assistant online" : mode === "guide" ? "Service guide · instant replies" : "Ask a question about your project"}</small></span><span className="assistant-live-dot"/></div>
-        <div className="assistant-messages" aria-live="polite">
-          {messages.map((message, index) => <div className={`assistant-message ${message.role}`} key={index}><span>{message.role === "assistant" ? "P" : "YOU"}</span><p>{message.content}</p></div>)}
-          {busy && <div className="assistant-thinking"><LoaderCircle size={16}/> Preparing a reply…</div>}
-        </div>
-        {messages.length === 1 && <div className="assistant-starters">{starters.map(item => <button key={item} type="button" onClick={() => void sendMessage(undefined, item)}>{item} <ArrowUpRight size={13}/></button>)}</div>}
-        <form className="assistant-input-row" onSubmit={sendMessage}>
-          <label className="sr-only" htmlFor="assistant-input">Message the service guide</label>
-          <input id="assistant-input" value={input} onChange={event => setInput(event.target.value)} placeholder="Type your question…" maxLength={1000} disabled={busy}/>
-          <button type="submit" aria-label="Send message" disabled={busy || !input.trim()}><Send size={17}/></button>
-        </form>
-        <div className="assistant-disclaimer">Project quotes are confirmed by the team. Do not share passwords or confidential information here.</div>
-      </div>
-    </div>
-  </section>;
+      <div className="assistant-suggestions">{suggestions.map((item,index)=><button key={index} type="button" onClick={()=>choose(item)} disabled={busy}>{item}</button>)}</div>
+      <form className="assistant-input-row" onSubmit={sendMessage}>
+        <label className="sr-only" htmlFor="assistant-input">Type your message</label>
+        <input id="assistant-input" value={input} onChange={event=>setInput(event.target.value)} placeholder="Write a message…" maxLength={1000} disabled={busy}/>
+        <button type="submit" aria-label="Send message" disabled={busy||!input.trim()}><Send size={17}/></button>
+      </form>
+      <div className="assistant-disclaimer">For a formal estimate, send a project enquiry.</div>
+    </div>}
+  </>;
 }
