@@ -4,10 +4,10 @@ import {useEffect,useState} from "react";
 import {useParams} from "next/navigation";
 import Link from "next/link";
 import {ArrowLeft,ArrowUpRight,CheckCircle2,X} from "lucide-react";
-import {getSupabase} from "@/lib/supabase";
+import {getActiveServices, type PublicService} from "@/lib/site-data";
 import {ContactForm} from "@/components/ContactForm";
 
-type Service={id:string;slug:string;title:string;summary:string;description:string;image_url:string;starting_price:number|null;currency:string;price_note:string};
+type Service=PublicService;
 type ServiceContent={title:string;summary:string;intro:string;image:string;whatWeDo:string[];deliverables:string[];goodFor:string;process:string[]};
 
 const contentBySlug:Record<string,ServiceContent>={
@@ -66,28 +66,49 @@ const contentBySlug:Record<string,ServiceContent>={
 export default function ServiceDetailPage(){
  const params=useParams<{slug:string}>();
  const slug=String(params.slug||"");
- const detail=contentBySlug[slug];
- const [service,setService]=useState<Service|null>(()=>detail?{
-  id:slug,slug,title:detail.title,summary:detail.summary,description:detail.intro,image_url:detail.image,starting_price:null,currency:"NPR",price_note:"Custom quotation based on your requirements"
- }:null);
+ const [loading,setLoading]=useState(true);
+ const [service,setService]=useState<Service|null>(()=>fallbackService(slug));
  const [enquiryOpen,setEnquiryOpen]=useState(false);
+ const detail:ServiceContent|undefined=service?contentBySlug[slug]?{
+  ...contentBySlug[slug],
+  title:service.title,
+  summary:service.summary||contentBySlug[slug].summary,
+  intro:service.description||contentBySlug[slug].intro,
+  image:service.image_url||contentBySlug[slug].image
+ }:{
+  title:service.title,
+  summary:service.summary||("A tailored "+service.title.toLowerCase()+" service."),
+  intro:service.description||service.summary||("We scope "+service.title.toLowerCase()+" around your goals, requirements and the outcomes you need."),
+  image:service.image_url||"",
+  whatWeDo:["Planning and direction shaped around your requirements","A project scope built around your goals","Practical recommendations for the right deliverables","Coordinated review and refinement"],
+  deliverables:["A written outline of the agreed scope","The files, assets or functionality agreed for the project","Clear review and revision expectations","A final handover appropriate to the work"],
+  goodFor:"People and teams who need "+service.title.toLowerCase()+" shaped around a specific business or creative goal.",
+  process:["Understand your goals and requirements","Confirm the scope and deliverables","Create and review the agreed work","Prepare the final delivery and handover"]
+ }:undefined;
 
  useEffect(()=>{
   let active=true;
   const fallback=contentBySlug[slug];
   setEnquiryOpen(false);
-  setService(fallback?{id:slug,slug,title:fallback.title,summary:fallback.summary,description:fallback.intro,image_url:fallback.image,starting_price:null,currency:"NPR",price_note:"Custom quotation based on your requirements"}:null);
-  if(!slug)return;
-  getSupabase().from("pd_services").select("id,slug,title,summary,description,image_url,starting_price,currency,price_note").eq("slug",slug).eq("is_active",true).maybeSingle()
-   .then(({data})=>{
-    if(!active||!data)return;
-    const row=data as Service;
-    setService({...row,image_url:row.image_url||fallback?.image||"",description:row.description||fallback?.intro||""});
-   },()=>undefined);
+  setLoading(true);
+  setService(fallback?{
+   id:slug,slug,title:fallback.title,summary:fallback.summary,description:fallback.intro,
+   image_url:fallback.image,starting_price:null,currency:"NPR",
+   price_note:"Custom quotation based on your requirements",sort_order:0
+  }:null);
+  if(!slug){setLoading(false);return()=>{active=false};}
+  getActiveServices().then(items=>{
+   if(!active)return;
+   const row=items.find(item=>item.slug===slug);
+   if(row)setService(row);
+   else if(!fallback)setService(null);
+   setLoading(false);
+  });
   return()=>{active=false};
  },[slug]);
 
- if(!detail||!service)return <main className="section"><div className="container"><h1>Service not found</h1><Link href="/services">Back to all services</Link></div></main>;
+ if(loading&&!service)return <section className="section"><div className="container"><p>Loading service details…</p></div></section>;
+ if(!detail||!service)return <section className="section"><div className="container"><h1>Service not found</h1><Link href="/services">Back to all services</Link></div></section>;
 
  return <>
   <section className="page-hero service-detail-hero">

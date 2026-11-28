@@ -768,3 +768,15 @@ img{max-width:100%}
 @media(prefers-reduced-motion:reduce){
  .service-card,.service-card-media img{transition:none!important}
 }
+
+
+/* Consistent keyboard focus across public and admin controls. */
+:where(a,button,input,select,textarea,[tabindex]):focus-visible{
+  outline:3px solid rgba(8,121,249,.72);
+  outline-offset:3px;
+}
+button:disabled{cursor:not-allowed}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{scroll-behavior:auto!important}
+}
