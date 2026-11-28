@@ -649,3 +649,5 @@ button,input,textarea,select{font:inherit}
  .field textarea{min-height:120px}
 }
 @media(prefers-reduced-motion:reduce){.assistant-typing-dots i{animation:none}}
+
+.editable-section-heading{white-space:pre-line}

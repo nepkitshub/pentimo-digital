@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Send, Star, X } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
 
-export function ReviewsSection() {
+export function ReviewsSection({heading,description}:{heading?:string;description?:string}) {
   const [open,setOpen]=useState(false);
   const [sending,setSending]=useState(false);
   const [status,setStatus]=useState("");
@@ -31,7 +31,7 @@ export function ReviewsSection() {
 
   return <section className="section reviews-section" id="reviews">
     <div className="container review-cta-inner">
-      <div><div className="section-kicker">Your experience matters</div><h2>Worked with us?<br/><span className="gradient-text">Review Pentimo.</span></h2><p>Share feedback about your experience with our team.</p></div>
+      <div><div className="section-kicker">Your experience matters</div><h2 className="editable-section-heading">{heading||"Worked with us?\nReview Pentimo."}</h2><p>{description||"Share feedback about your experience with our team."}</p></div>
       <button className="button button-primary review-open-button" type="button" onClick={()=>{setOpen(true);setStatus("");setState("idle")}}>Review us <Star size={16}/></button>
     </div>
     {open && <div className="modal-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setOpen(false)}}>

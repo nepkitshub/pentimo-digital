@@ -37,7 +37,7 @@ export function Footer() {
         </div>
         <div className="footer-links">
           <div><span className="footer-label">EXPLORE</span><Link href="/services">Services</Link><Link href="/work">Our work</Link><Link href="/about">About us</Link><Link href="/services#pricing">Pricing</Link></div>
-          <div><span className="footer-label">GET IN TOUCH</span><Link href="/contact">Contact us <ArrowUpRight size={14}/></Link><Link href="/#reviews">Review us</Link><Link href="/#faq">FAQs</Link><Link href="/admin">Admin portal</Link></div>
+          <div><span className="footer-label">GET IN TOUCH</span><Link href="/contact">Contact us <ArrowUpRight size={14}/></Link><Link href="/#reviews">Review us</Link><Link href="/#faq">FAQs</Link></div>
         </div>
       </div>
       <div className="footer-bottom"><span>© {new Date().getFullYear()} Pentimo Digital. All rights reserved.</span><span>Ideas into impact.</span></div>
