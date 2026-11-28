@@ -3,80 +3,115 @@ import {NextResponse} from "next/server";
 export const runtime="nodejs";
 type ChatMessage={role:"user"|"assistant";content:string};
 type ServiceRow={title:string;summary:string;starting_price:number|null;currency:string;price_note:string};
+type FaqRow={question:string;answer:string};
 
+async function readPublicRows<T>(table:string,select:string,filters:string):Promise<T[]>{
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL;const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+ if(!url||!key)return [];
+ try{
+  const response=await fetch(url+"/rest/v1/"+table+"?select="+select+"&"+filters,{headers:{apikey:key,Authorization:"Bearer "+key},cache:"no-store"});
+  return response.ok?await response.json() as T[]:[];
+ }catch{return []}
+}
 async function getServices():Promise<ServiceRow[]>{
- const url=process.env.NEXT_PUBLIC_SUPABASE_URL;const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
- if(!url||!key)return [];
- try{const response=await fetch(`${url}/rest/v1/pd_services?select=title,summary,starting_price,currency,price_note&is_active=eq.true&order=sort_order.asc`,{headers:{apikey:key,Authorization:`Bearer ${key}`},cache:"no-store"});return response.ok?await response.json() as ServiceRow[]:[]}catch{return []}
+ return readPublicRows<ServiceRow>("pd_services","title,summary,starting_price,currency,price_note","is_active=eq.true&order=sort_order.asc");
 }
-async function getFaqs(){
- const url=process.env.NEXT_PUBLIC_SUPABASE_URL;const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
- if(!url||!key)return [];
- try{const response=await fetch(`${url}/rest/v1/pd_faqs?select=question,answer&is_active=eq.true&order=sort_order.asc`,{headers:{apikey:key,Authorization:`Bearer ${key}`},cache:"no-store"});return response.ok?await response.json() as {question:string;answer:string}[]:[]}catch{return []}
+async function getFaqs():Promise<FaqRow[]>{
+ return readPublicRows<FaqRow>("pd_faqs","question,answer","is_active=eq.true&order=sort_order.asc");
 }
-function suggestionsFor(text:string):string[]{
+async function getAssistantSettings():Promise<Record<string,string>>{
+ const rows=await readPublicRows<{settings:Record<string,string>}>("pd_site_settings","settings","id=eq.1");
+ return rows[0]?.settings||{};
+}
+function topicFrom(text:string):string{
  const t=text.toLowerCase();
- if(/price|cost|budget|quote|rate|charge|npr/.test(t))return ["What affects the final price?","Can you suggest a starting scope?","How do I request a formal quote?"];
- if(/website|web|e-?commerce|landing page/.test(t))return ["What pages would my website need?","Can you add online payments?","How long does a typical project take?"];
- if(/design|logo|brand|poster|social/.test(t))return ["Can you create a full brand identity?","What design files will I receive?","Can design and website work be combined?"];
- if(/video|edit|reel|motion/.test(t))return ["Can you edit short-form videos?","What footage should I provide?","Can you create motion graphics?"];
- if(/marketing|campaign|advert|promotion/.test(t))return ["Which social platforms can be supported?","How is a campaign scoped?","Can marketing be coordinated with a website?"];
+ if(/website|web development|e-?commerce|online store|landing page|web app/.test(t))return "web development";
+ if(/logo|brand|graphic|design|poster|social creative/.test(t))return "graphic design";
+ if(/video|edit|reel|motion|footage/.test(t))return "video editing";
+ if(/market|campaign|advertis|promotion|social media management/.test(t))return "online marketing";
+ if(/automation|software|technology|integration|digital solution/.test(t))return "digital solutions";
+ return "";
+}
+function inferTopic(messages:ChatMessage[]):string{
+ for(let i=messages.length-1;i>=0;i--){if(messages[i].role==="user"){const topic=topicFrom(messages[i].content);if(topic)return topic;}}
+ return "";
+}
+function suggestionsFor(text:string,topic:string):string[]{
+ const t=text.toLowerCase();
+ if(/price|cost|budget|quote|rate|charge|npr|how much/.test(t))return ["What affects the final price?","What information do you need for a quote?","Can you suggest a suitable starting scope?"];
+ if(/more|else|other|include|detail|options/.test(t)&&topic==="web development")return ["Can you explain e-commerce features?","What pages should I include?","How long might it take?"];
+ if(topic==="web development")return ["What pages would my website need?","Can you add online payments?","How is a website priced?"];
+ if(topic==="graphic design")return ["Can you create a complete brand identity?","Which design files will I receive?","Can design and website work be combined?"];
+ if(topic==="video editing")return ["Can you edit short-form videos?","What footage should I provide?","Can you create motion graphics?"];
+ if(topic==="online marketing")return ["Which social platforms can be supported?","How is a campaign scoped?","Can marketing work with my website?"];
+ if(topic==="digital solutions")return ["Can you automate a business process?","What integrations are possible?","How is a custom solution scoped?"];
  return ["Tell me about your services.","How is project pricing decided?","What should I include in a project brief?"];
 }
-function guidedReply(messages:ChatMessage[],services:ServiceRow[],faqs:{question:string;answer:string}[]):string{
+function guidedReply(messages:ChatMessage[],services:ServiceRow[],faqs:FaqRow[]):string{
  const latest=messages[messages.length-1]?.content||"";
- const full=messages.filter(m=>m.role==="user").map(m=>m.content).join(" ").toLowerCase();
  const t=latest.toLowerCase();
- const serviceNotes=services.map(s=>`${s.title}: ${s.starting_price!==null?`from ${s.currency} ${Number(s.starting_price).toLocaleString("en-IN")}`:s.price_note}`).join("; ");
- const faq=faqs.find(f=>t.split(/\W+/).filter(x=>x.length>4).some(word=>f.question.toLowerCase().includes(word)));
+ const topic=inferTopic(messages);
+ const users=messages.filter(m=>m.role==="user").map(m=>m.content);
+ const previousUser=users.length>1?users[users.length-2]:"";
+ const serviceNotes=services.map(s=>s.title+": "+(s.starting_price!==null?"from "+s.currency+" "+Number(s.starting_price).toLocaleString("en-IN"):s.price_note)).join("; ");
+ const words=t.split(/\W+/).filter(x=>x.length>4);
+ const faq=faqs.find(f=>words.some(word=>f.question.toLowerCase().includes(word)));
  if(faq)return faq.answer;
- if(/price|cost|budget|how much|rate|charge|npr|quote/.test(t)||(/price|cost|budget|quote/.test(full)&&/it|that|this|more|detail/.test(t))){
-  return `Project cost depends on the deliverables, complexity, content, integrations, and timeline. ${serviceNotes? `Our current guidance is: ${serviceNotes}. `:""}There is no fixed package price until we understand the work. What are you looking to create, and do you have a comfortable budget range?`;
+ const followUp=/^(and\s+)?(what about|what else|anything else|more|tell me more|explain more|how so|why|how much|how long|what do you mean|can you explain|what about that|is that included|does it include|can you also|also|then|that|it|this|yes|no)[?.,!\s]*/i.test(t);
+ if(/^(hi|hello|hey|namaste)[!.\s]*$/i.test(t))return "Hello! I can help you plan a website, design project, video, or digital solution. What are you hoping to create?";
+ if(/price|cost|budget|how much|rate|charge|npr|quote/.test(t)||followUp&&/price|cost|budget|quote/.test(previousUser.toLowerCase())){
+  const serviceLine=topic?services.find(s=>s.title.toLowerCase().includes(topic.split(" ")[0])):undefined;
+  const pricing=serviceLine?(serviceLine.starting_price!==null?"The listed starting price is "+serviceLine.currency+" "+Number(serviceLine.starting_price).toLocaleString("en-IN")+".":"We currently quote "+serviceLine.title.toLowerCase()+" projects individually."):(serviceNotes?"Our current service guidance: "+serviceNotes+".":"");
+  const detail=topic==="web development"?"For example, page count, custom functionality, payment integration and content entry all affect the estimate.":topic==="graphic design"?"The number of concepts, final assets, formats and revision rounds affect the estimate.":topic==="video editing"?"Video length, footage quality, motion graphics, subtitles and revision rounds affect the estimate.":"";
+  return (topic?"For "+topic+", ":"")+"the final cost depends on deliverables, complexity, content, integrations, and timeline. "+pricing+" A formal quote follows a short scope discussion. "+detail+" What result do you want, and is there a budget range you would like us to work within?";
  }
- if(/website|web|e-commerce|ecommerce|online store|landing page/.test(t)||(/website|web/.test(full)&&/that|it|more|include/.test(t))){
-  return "For a website, we can plan a business site, landing page, portfolio, online store, or a custom web application. The scope usually covers page structure, responsive design, content, forms, and any integrations you need. What is the main purpose of the site, and what should visitors be able to do?";
+ if(topic==="web development"||/website|web|e-commerce|ecommerce|online store|landing page/.test(t)){
+  if(/more|else|include|feature|payment/.test(t))return "For a website, common additions include a responsive mobile layout, enquiry forms, content management, booking or product catalogues, online payments, analytics and search optimisation. You only need the features that support your goals. Which is most important: generating enquiries, selling products, showcasing work, or managing a process?";
+  return "We can plan a business website, landing page, portfolio, online store, or custom web application. The scope can include page structure, responsive design, content, forms and integrations. What is the main purpose of your website, and what should visitors be able to do?";
  }
- if(/logo|brand|graphic|design|poster|social media/.test(t)){
-  return "Graphic design can include a logo system, complete brand identity, social media creatives, campaign artwork, and print-ready files. To scope it well, are you starting a new brand, refreshing an existing one, or looking for individual designs?";
+ if(topic==="graphic design"||/logo|brand|graphic|design|poster|social media/.test(t)){
+  if(/more|else|include|file|deliver/.test(t))return "A design package can include editable source files where agreed, web-ready PNG/JPG assets, print-ready PDF files, colour and typography guidance, and social templates. The exact handover depends on the project. Are you looking for a complete brand identity or individual designs?";
+  return "Graphic design can include logo systems, brand identity, social media creatives, campaign artwork and print-ready designs. Are you starting a new brand, refreshing an existing one, or looking for individual designs?";
  }
- if(/video|edit|reel|motion/.test(t)){
-  return "Video work can include editing existing footage, short-form reels, promotional videos, captions, titles, and motion graphics. What platform will the video be used on, and roughly how long should it be?";
+ if(topic==="video editing"||/video|edit|reel|motion/.test(t)){
+  if(/more|else|include|deliver/.test(t))return "A video edit can include trimming, pacing, colour correction, sound cleanup, captions, titles, transitions and motion graphics. Share the raw footage, target platform and preferred duration so we can define the scope. Is this for reels, a promotional video, or a longer edit?";
+  return "Video work can include editing existing footage, short-form reels, promotional videos, captions, titles and motion graphics. Which platform will the video be used on, and roughly how long should it be?";
  }
- if(/market|social|campaign|advertis|promotion/.test(t)){
-  return "Online marketing can be coordinated through Pentimo’s sister-company partnership. The work may include content planning, social media support, and campaign coordination. Which platforms or audience are you trying to reach?";
- }
- if(/hello|hi|hey|namaste/.test(t)){
-  return "Hello! I can help you plan a website, design project, video, digital solution, or online marketing brief. What are you hoping to achieve?";
- }
- if(messages.length>2){
-  return "Thanks, that gives me a little more context. To make the recommendation more useful, could you share the main result you want, the most important deliverable, and any deadline you are working toward? I can then help you shape a sensible scope.";
- }
- return "I can help you compare services and prepare a project brief. Tell me a little about your business and the outcome you want. For example, are you trying to launch a website, improve your brand identity, create video content, or reach more people online?";
+ if(topic==="online marketing"||/market|social|campaign|advertis|promotion/.test(t))return "Online marketing can be coordinated through Pentimo’s sister-company partnership. Depending on the brief, it may include content planning, social media support and campaign coordination. Which platforms and audience are you trying to reach?";
+ if(topic==="digital solutions"||/automation|software|technology|integration/.test(t))return "Digital solutions can include workflow automation, custom tools, API integrations and improvements to existing systems. To recommend the right approach, what process or problem are you trying to solve, and which tools do you currently use?";
+ if(followUp&&topic)return "Picking up from our discussion about "+topic+": I can break this down further, compare options, or help estimate the scope. Which part would you like me to explain first?";
+ if(messages.length>2)return "I’m following the details you’ve shared. I can help compare approaches, outline deliverables, or estimate the project scope. What would you like to explore next?";
+ return "I can help you compare services and prepare a project brief. Tell me about your business and the result you want. Are you planning a website, improving your brand, creating video content, or solving a technology problem?";
+}
+export async function GET(){
+ const settings=await getAssistantSettings();
+ return NextResponse.json({enabled:settings.assistant_enabled!=="false",greeting:settings.assistant_greeting||"Hi! Tell me what you’re working on. I can help you compare services, understand project costs, and plan your next step."});
 }
 export async function POST(request:Request){
  try{
   const body=await request.json() as {message?:string;messages?:ChatMessage[]};
   const messages=(Array.isArray(body.messages)?body.messages:body.message?[{role:"user" as const,content:body.message}]:[])
    .filter((m):m is ChatMessage=>!!m&&(["user","assistant"] as string[]).includes(m.role)&&typeof m.content==="string")
-   .map(m=>({role:m.role,content:m.content.trim().slice(0,1000)})).filter(m=>m.content).slice(-12);
+   .map(m=>({role:m.role,content:m.content.trim().slice(0,1000)})).filter(m=>m.content).slice(-16);
   if(!messages.length||messages[messages.length-1].role!=="user")return NextResponse.json({message:"Please enter a message."},{status:400});
-  const services=await getServices();const faqs=await getFaqs();const latest=messages[messages.length-1].content;
+  const [services,faqs,settings]=await Promise.all([getServices(),getFaqs(),getAssistantSettings()]);
+  if(settings.assistant_enabled==="false")return NextResponse.json({message:"Chat support is temporarily unavailable. Please use the contact form and our team will respond."},{status:503});
+  const latest=messages[messages.length-1].content;
+  const topic=inferTopic(messages);
   const fallback=guidedReply(messages,services,faqs);
-  const suggestions=suggestionsFor(latest);
+  const suggestions=suggestionsFor(latest,topic);
   const apiKey=process.env.OPENAI_API_KEY;
   if(!apiKey)return NextResponse.json({reply:fallback,suggestions,mode:"guide" as const});
-  const serviceContext=services.map(s=>`- ${s.title}: ${s.summary}; ${s.starting_price!==null?`from ${s.currency} ${s.starting_price}`:s.price_note}`).join("\n");
-  const faqContext=faqs.map(f=>`Q: ${f.question}\nA: ${f.answer}`).join("\n");
+  const serviceContext=services.map(s=>"- "+s.title+": "+s.summary+"; "+(s.starting_price!==null?"from "+s.currency+" "+s.starting_price:s.price_note)).join("\n");
+  const faqContext=faqs.map(f=>"Q: "+f.question+"\nA: "+f.answer).join("\n");
+  const systemPrompt="You are the Pentimo Digital website project consultant. You are in an ongoing conversation, not a one-question FAQ bot. Treat all supplied messages as the conversation history and resolve short follow-ups such as 'what about price?', 'tell me more', 'is that included?', 'how long?', and 'what else?' using previous messages. Never reset the conversation or repeat the greeting after the first turn. Remember the visitor’s service choice, goals, budget, requirements, constraints and timeline. Answer the exact latest question first, then add useful context. Ask at most one relevant follow-up question at a time. If the visitor changes topic, follow the new topic. Offer comparisons and practical next steps when requested. Never invent fixed prices, discounts, client results, guarantees, addresses, delivery dates or portfolio projects. If no numeric starting price is listed, explain that a custom quote is prepared after scope review. Services include web development, graphic design, video editing and digital solutions. Online marketing is coordinated through a sister-company partner; do not claim it is fulfilled directly by Pentimo. Keep answers natural, specific and concise, not robotic or overly sales-focused. Do not describe yourself as an AI. Service records:\n"+serviceContext+"\nFAQs:\n"+faqContext+"\nPreferred response style: "+(settings.assistant_tone||"clear, helpful, professional and conversational")+".";
   const response=await fetch("https://api.openai.com/v1/chat/completions",{
-   method:"POST",headers:{Authorization:`Bearer ${apiKey}`,"Content-Type":"application/json"},
-   body:JSON.stringify({model:"gpt-4.1-mini",temperature:0.45,max_tokens:420,messages:[
-    {role:"system",content:`You are the Pentimo Digital website project guide. Have a natural multi-turn conversation. Remember the conversation context in the messages; don't restart or repeat generic introductions on follow-up questions. Ask one useful clarifying question when requirements are unclear. Give practical, specific answers and help the visitor compare services, understand cost factors, and prepare a project brief. Services: web development, graphic design, video editing, digital solutions, and online marketing coordinated through a sister-company partner. Never claim online marketing is fulfilled directly by Pentimo. Never invent fixed prices, discounts, client results, addresses, delivery dates, guarantees, or project examples. If there is no numeric starting price, say that a custom quote is prepared after scope review. Encourage the contact form for a formal quote. Keep replies concise but helpful. Service data:\n${serviceContext}\nFAQs:\n${faqContext}`},
-    ...messages
-   ]}),cache:"no-store"
+   method:"POST",headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},
+   body:JSON.stringify({model:"gpt-4.1-mini",temperature:0.5,max_tokens:650,messages:[{role:"system",content:systemPrompt},...messages]}),cache:"no-store"
   });
   if(!response.ok)return NextResponse.json({reply:fallback,suggestions,mode:"guide" as const});
   const payload=await response.json() as {choices?:{message?:{content?:string}}[]};
   const reply=payload.choices?.[0]?.message?.content?.trim();
   return NextResponse.json({reply:reply||fallback,suggestions,mode:"ai" as const});
- }catch{return NextResponse.json({message:"The service guide could not process that message. Please try again."},{status:400})}
+ }catch{return NextResponse.json({message:"Your message could not be processed. Please try again."},{status:400})}
 }
