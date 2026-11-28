@@ -19,7 +19,7 @@ export function HomeHero(){
    <div className="hero-meta"><span>WEB DEVELOPMENT</span><i/><span>CREATIVE DESIGN</span><i/><span>ONLINE MARKETING</span></div>
   </div>
   <div className="hero-visual" aria-label="Pentimo Digital creative workspace"><div className="hero-photo-frame">
-   <img className="hero-photo" src={settings.hero_image_url||"https://images.unsplash.com/photo-1778146476147-5f8d4bd03c79?auto=format&fit=crop&w=1600&q=85"} alt="Modern creative technology workspace" fetchPriority="high"/>
+   <img className="hero-photo" src={settings.hero_image_url||"https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&q=80&w=1600"} alt="Modern creative technology workspace" fetchPriority="high"/>
    <div className="hero-photo-shade"/><div className="hero-photo-caption"><span>ONE CONNECTED DIGITAL PARTNER</span><strong>Design. Build.<br/>Grow.</strong></div>
   </div>
   <div className="float-card float-one"><span className="float-icon"><Code2 size={17}/></span><span><strong>Digital experiences</strong><small>Built around your goals</small></span></div>
