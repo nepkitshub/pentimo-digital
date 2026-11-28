@@ -3,17 +3,140 @@
 import {useEffect,useState} from "react";
 import {useParams} from "next/navigation";
 import Link from "next/link";
-import {ArrowLeft,ArrowUpRight,CheckCircle2} from "lucide-react";
+import {ArrowLeft,ArrowUpRight,CheckCircle2,X} from "lucide-react";
 import {getSupabase} from "@/lib/supabase";
+import {ContactForm} from "@/components/ContactForm";
 
 type Service={id:string;slug:string;title:string;summary:string;description:string;image_url:string;starting_price:number|null;currency:string;price_note:string};
+type ServiceContent={title:string;summary:string;intro:string;image:string;whatWeDo:string[];deliverables:string[];goodFor:string;process:string[]};
+
+const contentBySlug:Record<string,ServiceContent>={
+ "web-development":{
+  title:"Web Development",
+  summary:"Custom websites and web applications for growing businesses.",
+  intro:"We plan and build responsive digital experiences that help people understand your business, explore your services, and take the next step. From a focused business website to a more capable online platform, the structure and features are chosen around what your customers actually need.",
+  image:"https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&q=80&w=1400",
+  whatWeDo:["Business and company websites","Landing pages and campaign websites","Portfolio and personal websites","E-commerce and product catalogue websites","Custom web applications and dashboards","Website updates, performance and maintenance"],
+  deliverables:["Responsive desktop, tablet and mobile layouts","Page structure and navigation planning","Contact forms and enquiry workflows","Content management options","Search-friendly page structure","Integrations scoped to your project"],
+  goodFor:"Businesses launching online, replacing an outdated website, collecting enquiries, showcasing work, selling products, or moving a manual workflow online.",
+  process:["Discuss goals, audience and required features","Plan the pages and user journey","Design and build the experience","Review, test and prepare the launch"]
+ },
+ "graphic-design":{
+  title:"Graphic Design",
+  summary:"Visual identities and creative assets that make brands recognizable.",
+  intro:"We create visual systems that help your brand look consistent and communicate clearly. Whether you need a new identity or individual campaign designs, every piece is developed around your audience, message, platform and intended use.",
+  image:"https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&q=80&w=1400",
+  whatWeDo:["Logo design and logo variations","Complete brand identity and visual guidelines","Social media posts, stories and carousel designs","Promotional posters, flyers and banners","Brochures, business cards and stationery","Presentation, packaging and advertising creatives","Website graphics, icons and digital assets"],
+  deliverables:["Primary logo and supporting variations where included","Brand colours and typography direction","Social media and campaign artwork","Print-ready layouts and digital exports","Editable source files where agreed in the project scope","Consistent layouts sized for the required platforms"],
+  goodFor:"New businesses building a recognisable identity, established brands refreshing their visual style, and teams that need regular social, campaign, print or presentation designs.",
+  process:["Understand your brand, audience and design purpose","Explore visual references and creative direction","Develop concepts and refine the selected route","Prepare final files for the agreed digital and print uses"]
+ },
+ "video-editing":{
+  title:"Video Editing",
+  summary:"Clear, engaging video content for digital platforms.",
+  intro:"We turn raw footage and creative ideas into polished videos that are easier to watch and ready for their intended platform. Editing style, pacing, sound and graphics are selected to suit the message, audience and format.",
+  image:"https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&q=80&w=1400",
+  whatWeDo:["Short-form reels and social videos","Promotional and product videos","YouTube and longer-form editing","Cutting, pacing and scene arrangement","Captions, subtitles, titles and lower thirds","Colour correction, sound cleanup and motion graphics"],
+  deliverables:["Edited video in the agreed aspect ratio and resolution","Platform-ready exports","Captions and title treatments where required","Music and sound treatment using appropriately supplied or licensed assets","Revision rounds agreed before production"],
+  goodFor:"Businesses, creators and organisations that have footage or a video concept and need professional editing for social media, promotion, education or presentations.",
+  process:["Confirm the audience, platform and video objective","Review footage, references and required assets","Edit the story, pacing, sound and visual treatment","Collect feedback and export final versions"]
+ },
+ "online-marketing":{
+  title:"Online Marketing",
+  summary:"Online marketing coordination through our sister-company partner.",
+  intro:"We help connect website and creative work with wider online promotion. Marketing delivery is coordinated through our sister-company partner, so the campaign scope, responsibilities and quotation are confirmed with you before work begins.",
+  image:"https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&q=80&w=1400",
+  whatWeDo:["Digital presence and campaign planning","Social media content coordination","Creative assets for online campaigns","Campaign landing page coordination","Content calendars and promotional planning","Coordination with the sister-company partner"],
+  deliverables:["A clear campaign brief and objectives","Content and creative requirements","Agreed platform and audience plan","Campaign assets and coordination details","Partner-led scope and quotation where applicable"],
+  goodFor:"Businesses that need their website, brand content and digital promotion to work together rather than as disconnected activities.",
+  process:["Understand the audience and campaign goal","Confirm the partner-led scope and responsibilities","Coordinate content, creative and website requirements","Review agreed campaign materials and next steps"]
+ },
+ "digital-solutions":{
+  title:"Digital Solutions",
+  summary:"Practical technology and integrations for everyday workflows.",
+  intro:"We look at the practical technology behind your day-to-day work and identify opportunities to simplify it. This can include connecting existing tools, automating repeat tasks, or planning a custom digital feature when an off-the-shelf solution is not enough.",
+  image:"https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&q=80&w=1400",
+  whatWeDo:["Workflow and task automation planning","Third-party service and API integrations","Business dashboards and internal tools","Forms, data collection and reporting workflows","Technical consultation and solution planning","Improvements to existing digital products"],
+  deliverables:["A scoped technical recommendation","Integration and workflow outline","Custom functionality where agreed","Testing and handover notes","Documentation for the delivered solution"],
+  goodFor:"Teams that repeat manual tasks, work across disconnected tools, need better visibility of information, or have a specific business process that technology could improve.",
+  process:["Map the current process and pain points","Identify a practical solution and constraints","Build or configure the agreed workflow","Test with real usage scenarios and hand over"]
+ }
+};
+
 export default function ServiceDetailPage(){
- const params=useParams<{slug:string}>();const slug=String(params.slug||"");
- const [service,setService]=useState<Service|null>(null);const [loading,setLoading]=useState(true);
- useEffect(()=>{let active=true;if(!slug)return;getSupabase().from("pd_services").select("id,slug,title,summary,description,image_url,starting_price,currency,price_note").eq("slug",slug).eq("is_active",true).maybeSingle().then(({data})=>{if(active)setService(data as Service|null);if(active)setLoading(false)}).then(undefined,()=>setLoading(false));return()=>{active=false}},[slug]);
- if(loading)return <main className="section"><div className="container">Loading service…</div></main>;
- if(!service)return <main className="section"><div className="container"><h1>Service not found</h1><Link href="/services">Back to all services</Link></div></main>;
- const points=service.description.split(/\n|•|;/).map(x=>x.trim()).filter(Boolean);
- return <><section className="page-hero service-detail-hero"><div className="container"><Link className="back-link" href="/services"><ArrowLeft size={15}/> All services</Link><div className="eyebrow">Pentimo Digital service</div><h1>{service.title.split(" ")[0]}<br/><span className="gradient-text">{service.title.split(" ").slice(1).join(" ")||"Services"}</span></h1><p>{service.summary}</p></div></section>
- <section className="section"><div className="container service-single-layout"><div className="service-single-image">{service.image_url?<img src={service.image_url} alt={service.title}/>:<div className="service-image-fallback">{service.title}</div>}</div><div className="service-single-copy"><div className="section-kicker">About this service</div><h2>Built around what you need.</h2><p>{service.description}</p><div className="service-detail-points">{points.slice(0,8).map(point=><div key={point}><CheckCircle2 size={16} color="#0781ed"/>{point}</div>)}</div><div className="service-single-price"><small>Project estimate</small><strong>{service.starting_price!==null?`From ${service.currency} ${Number(service.starting_price).toLocaleString("en-IN")}`:"Custom quotation"}</strong><span>{service.price_note}</span></div><Link className="button button-primary" href={`/contact?service=${encodeURIComponent(service.title)}`}>Discuss this service <ArrowUpRight size={16}/></Link></div></div></section></>
+ const params=useParams<{slug:string}>();
+ const slug=String(params.slug||"");
+ const detail=contentBySlug[slug];
+ const [service,setService]=useState<Service|null>(()=>detail?{
+  id:slug,slug,title:detail.title,summary:detail.summary,description:detail.intro,image_url:detail.image,starting_price:null,currency:"NPR",price_note:"Custom quotation based on your requirements"
+ }:null);
+ const [enquiryOpen,setEnquiryOpen]=useState(false);
+
+ useEffect(()=>{
+  let active=true;
+  const fallback=contentBySlug[slug];
+  setEnquiryOpen(false);
+  setService(fallback?{id:slug,slug,title:fallback.title,summary:fallback.summary,description:fallback.intro,image_url:fallback.image,starting_price:null,currency:"NPR",price_note:"Custom quotation based on your requirements"}:null);
+  if(!slug)return;
+  getSupabase().from("pd_services").select("id,slug,title,summary,description,image_url,starting_price,currency,price_note").eq("slug",slug).eq("is_active",true).maybeSingle()
+   .then(({data})=>{
+    if(!active||!data)return;
+    const row=data as Service;
+    setService({...row,image_url:row.image_url||fallback?.image||"",description:row.description||fallback?.intro||""});
+   }).catch(()=>undefined);
+  return()=>{active=false};
+ },[slug]);
+
+ if(!detail||!service)return <main className="section"><div className="container"><h1>Service not found</h1><Link href="/services">Back to all services</Link></div></main>;
+
+ return <>
+  <section className="page-hero service-detail-hero">
+   <div className="container">
+    <Link className="back-link" href="/services"><ArrowLeft size={15}/> All services</Link>
+    <div className="eyebrow">Pentimo Digital service</div>
+    <h1>{detail.title.split(" ")[0]}<br/><span className="gradient-text">{detail.title.split(" ").slice(1).join(" ")}</span></h1>
+    <p>{detail.summary}</p>
+   </div>
+  </section>
+  <section className="section">
+   <div className="container service-single-layout">
+    <div className="service-single-image"><img src={service.image_url||detail.image} alt={detail.title} loading="eager" decoding="async"/></div>
+    <div className="service-single-copy">
+     <div className="section-kicker">About this service</div>
+     <h2>Built around what you need.</h2>
+     <p>{detail.intro}</p>
+     <div className="service-detail-price"><small>Project estimate</small><strong>{service.starting_price!==null?"From "+service.currency+" "+Number(service.starting_price).toLocaleString("en-IN"):"Custom quotation"}</strong><span>{service.price_note||"A clear quote is prepared after reviewing the project scope."}</span></div>
+     <div className="service-detail-cta">
+      <button className="button button-primary" type="button" onClick={()=>setEnquiryOpen(true)}>Discuss this service <ArrowUpRight size={16}/></button>
+      <Link className="button" href="/work">See our work <ArrowUpRight size={16}/></Link>
+     </div>
+    </div>
+   </div>
+  </section>
+  <section className="section section-soft">
+   <div className="container">
+    <div className="section-head"><div><div className="section-kicker">What we do</div><h2>How we can help with {detail.title.toLowerCase()}.</h2></div><p>{detail.intro}</p></div>
+    <div className="service-detail-list">{detail.whatWeDo.map(item=><div key={item}><CheckCircle2 size={17} color="#0781ed"/><span>{item}</span></div>)}</div>
+   </div>
+  </section>
+  <section className="section">
+   <div className="container">
+    <div className="section-head"><div><div className="section-kicker">What you can expect</div><h2>Clear deliverables.<br/><span className="gradient-text">A considered process.</span></h2></div><p>{detail.goodFor}</p></div>
+    <div className="service-detail-blocks">
+     <article className="service-detail-block"><h3>Typical deliverables</h3><div className="service-detail-list">{detail.deliverables.map(item=><div key={item}><CheckCircle2 size={16} color="#0781ed"/><span>{item}</span></div>)}</div></article>
+     <article className="service-detail-block"><h3>How we work</h3><div className="service-detail-list">{detail.process.map((item,index)=><div key={item}><CheckCircle2 size={16} color="#0781ed"/><span><strong>{index+1}.</strong> {item}</span></div>)}</div></article>
+    </div>
+    <div className="service-detail-cta"><button className="button button-primary" type="button" onClick={()=>setEnquiryOpen(true)}>Discuss this service <ArrowUpRight size={16}/></button></div>
+   </div>
+  </section>
+  {enquiryOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setEnquiryOpen(false)}}>
+   <section className="service-enquiry-modal" role="dialog" aria-modal="true" aria-labelledby="service-enquiry-title">
+    <button className="modal-close" type="button" aria-label="Close enquiry form" onClick={()=>setEnquiryOpen(false)}><X size={19}/></button>
+    <div className="section-kicker">Project enquiry</div>
+    <h2 id="service-enquiry-title">Let’s discuss {detail.title.toLowerCase()}.</h2>
+    <p className="review-modal-intro">The service is already selected. Share your contact details and a few project notes so we can follow up with relevant questions.</p>
+    <ContactForm initialService={service.title}/>
+   </section>
+  </div>}
+ </>;
 }
