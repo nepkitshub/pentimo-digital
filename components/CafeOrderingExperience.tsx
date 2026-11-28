@@ -7,7 +7,7 @@ type MenuCategory="Coffee"|"Breakfast"|"Mains"|"Desserts"|"Cold drinks";
 type MenuItem={id:number;name:string;description:string;category:MenuCategory;price:number;image:string;tag?:string;diet?:string;customizable?:boolean};
 type CartLine={item:MenuItem;quantity:number;extras:string[]};
 const categories=["All","Coffee","Breakfast","Mains","Desserts","Cold drinks"];
-const menuItems:MenuItem[]=[
+const dailyTableMenu:MenuItem[]=[
  {id:1,name:"House cappuccino",description:"Double espresso, steamed milk and soft cocoa dust.",category:"Coffee",price:260,image:"https://images.unsplash.com/photo-1570968915860-54d5c301fa9f?auto=format&fit=crop&w=900&q=82",tag:"Guest favourite",customizable:true},
  {id:2,name:"Iced vanilla latte",description:"Chilled espresso, milk and house-made vanilla.",category:"Coffee",price:290,image:"https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=900&q=82",tag:"Refreshing",customizable:true},
  {id:3,name:"Himalayan breakfast",description:"Eggs, toasted sourdough, herbed potatoes and greens.",category:"Breakfast",price:420,image:"https://images.unsplash.com/photo-1533089860892-a7c6f0a88666?auto=format&fit=crop&w=900&q=82",tag:"Popular"},
@@ -18,6 +18,27 @@ const menuItems:MenuItem[]=[
  {id:8,name:"Strawberry cooler",description:"Fresh strawberry, citrus and sparkling water.",category:"Cold drinks",price:240,image:"https://images.unsplash.com/photo-1513558161293-caf765edfd47?auto=format&fit=crop&w=900&q=82"}
 ];
 const extras=[{name:"Extra espresso shot",price:70},{name:"Oat milk",price:60},{name:"Vanilla syrup",price:40}];
+
+const demoBusinesses=[
+ {id:"daily-table",name:"The Daily Table",descriptor:"CAFÉ · KATHMANDU",location:"Lazimpat, Kathmandu",theme:"cafe",kind:"cafe",bannerKicker:"FRESHLY PREPARED, JUST FOR YOU",bannerTop:"Good food.",bannerBottom:"Good moments.",bannerText:"Find your favourite, make it yours, and we’ll take it from here.",categories:["All","Coffee","Breakfast","Mains","Desserts","Cold drinks"],defaultLocation:"Table 08",menuItems:dailyTableMenu},
+ {id:"karma-kitchen",name:"Karma Kitchen",descriptor:"RESTAURANT · PATAN",location:"Mangal Bazaar, Lalitpur",theme:"restaurant",kind:"restaurant",bannerKicker:"LOCAL FLAVOUR, MADE WITH CARE",bannerTop:"Gather around.",bannerBottom:"Eat well.",bannerText:"Nepali favourites and comforting plates, prepared fresh for your table.",categories:["All","Breakfast","Mains","Desserts","Cold drinks"],defaultLocation:"Table 05",menuItems:[
+  {id:21,name:"Karma thali set",description:"Seasonal tarkari, dal, rice, achar and greens.",category:"Mains",price:520,image:"https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=900&q=82",tag:"House special"},
+  {id:22,name:"Buff momo",description:"Hand-folded dumplings with roasted tomato achar.",category:"Mains",price:280,image:"https://images.unsplash.com/photo-1625220194771-7ebdea0b70b9?auto=format&fit=crop&w=900&q=82",tag:"Bestseller"},
+  {id:23,name:"Newari samay baji",description:"A traditional tasting plate with beaten rice and sides.",category:"Mains",price:460,image:"https://images.unsplash.com/photo-1567337710282-00832b415979?auto=format&fit=crop&w=900&q=82"},
+  {id:24,name:"Masala chiya",description:"Slow-brewed milk tea with ginger and cardamom.",category:"Cold drinks",price:90,image:"https://images.unsplash.com/photo-1571934811356-5cc061b6821f?auto=format&fit=crop&w=900&q=82"},
+  {id:25,name:"Sel roti and yoghurt",description:"Freshly made ring-shaped rice bread with yoghurt.",category:"Breakfast",price:180,image:"https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=900&q=82",diet:"Vegetarian"},
+  {id:26,name:"Juju dhau",description:"Creamy Bhaktapur-style sweet yoghurt.",category:"Desserts",price:160,image:"https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=900&q=82",diet:"Vegetarian"}
+ ]},
+ {id:"summit-house",name:"Summit House Hotel",descriptor:"HOTEL · THAMEL",location:"Thamel, Kathmandu",theme:"hotel",kind:"hotel",bannerKicker:"ROOM SERVICE, AT YOUR PACE",bannerTop:"Relax in.",bannerBottom:"We’ll bring it.",bannerText:"Browse the room-service menu and send your request without calling reception.",categories:["All","Breakfast","Mains","Desserts","Cold drinks"],defaultLocation:"Room 205",menuItems:[
+  {id:31,name:"Continental breakfast",description:"Fresh fruit, toast, eggs, butter and brewed coffee.",category:"Breakfast",price:680,image:"https://images.unsplash.com/photo-1533089860892-a7c6f0a88666?auto=format&fit=crop&w=900&q=82",tag:"Room favourite"},
+  {id:32,name:"Nepali chicken curry",description:"Slow-cooked chicken curry, basmati rice and seasonal greens.",category:"Mains",price:760,image:"https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=900&q=82"},
+  {id:33,name:"Garden vegetable pasta",description:"Penne with fresh vegetables, herbs and parmesan.",category:"Mains",price:640,image:"https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=900&q=82",diet:"Vegetarian"},
+  {id:34,name:"Club sandwich",description:"Toasted triple-decker with chicken, egg and crisp lettuce.",category:"Mains",price:590,image:"https://images.unsplash.com/photo-1553909489-cd47e0ef937f?auto=format&fit=crop&w=900&q=82"},
+  {id:35,name:"Fresh seasonal fruit",description:"A chilled selection of seasonal fruit.",category:"Desserts",price:350,image:"https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?auto=format&fit=crop&w=900&q=82",diet:"Vegetarian"},
+  {id:36,name:"Fresh lime soda",description:"Fresh lime, sparkling water and a hint of mint.",category:"Cold drinks",price:220,image:"https://images.unsplash.com/photo-1513558161293-caf765edfd47?auto=format&fit=crop&w=900&q=82"}
+ ]}
+] as const;
+
 const money=(value:number)=>"NPR "+value.toLocaleString("en-IN");
 
 function OwnerDashboard(){
@@ -47,9 +68,17 @@ function OwnerDashboard(){
 
 export function CafeOrderingExperience(){
  const [view,setView]=useState<"guest"|"owner">("guest");
+ const [businessId,setBusinessId]=useState<string>("daily-table");
+ const business=demoBusinesses.find(item=>item.id===businessId)||demoBusinesses[0];
  const [category,setCategory]=useState("All");
  const [search,setSearch]=useState("");
  const [location,setLocation]=useState("Table 08");
+ function switchBusiness(id:string){
+  const selected=demoBusinesses.find(item=>item.id===id);
+  if(!selected)return;
+  setBusinessId(id);setCategory("All");setSearch("");setLocation(selected.defaultLocation);
+  setCart([]);setPlaced(false);setOrderNote("");setCustomerName("");setCustomItem(null);setShowMobileCart(false);
+ }
  const [cart,setCart]=useState<CartLine[]>([]);
  const [customItem,setCustomItem]=useState<MenuItem|null>(null);
  const [selectedExtras,setSelectedExtras]=useState<string[]>([]);
@@ -58,7 +87,7 @@ export function CafeOrderingExperience(){
  const [placed,setPlaced]=useState(false);
  const [showMobileCart,setShowMobileCart]=useState(false);
 
- const filtered=useMemo(()=>menuItems.filter(item=>(category==="All"||item.category===category)&&((item.name+" "+item.description).toLowerCase().includes(search.toLowerCase()))),[category,search]);
+ const filtered=useMemo(()=>business.menuItems.filter(item=>(category==="All"||item.category===category)&&((item.name+" "+item.description).toLowerCase().includes(search.toLowerCase()))),[business,category,search]);
  const total=cart.reduce((sum,line)=>sum+(line.item.price+line.extras.reduce((extraSum,name)=>extraSum+(extras.find(extra=>extra.name===name)?.price||0),0))*line.quantity,0);
  const count=cart.reduce((sum,line)=>sum+line.quantity,0);
 
@@ -98,14 +127,14 @@ export function CafeOrderingExperience(){
 
  return <div className="cafe-demo-app">
   <div className="cafe-demo-switcher"><div><span className="cafe-demo-live-dot"/> INTERACTIVE DEMO</div><div className="cafe-demo-tabs"><button className={view==="guest"?"active":""} onClick={()=>setView("guest")}><Smartphone size={15}/> Guest menu</button><button className={view==="owner"?"active":""} onClick={()=>setView("owner")}><SlidersHorizontal size={15}/> Owner dashboard</button></div></div>
-  {view==="guest"?<div className="cafe-guest-app">
-    <header className="cafe-store-header"><div className="cafe-store-brand"><span><Coffee size={21}/></span><div><strong>the daily table</strong><small>CAFÉ · KATHMANDU</small></div></div><div className="cafe-store-meta"><span><Clock3 size={14}/> Open · 8 AM – 9 PM</span><span><MapPin size={14}/> Lazimpat, Kathmandu</span></div><button className="cafe-guest-bag" onClick={()=>setShowMobileCart(true)}><ShoppingBag size={17}/><i>{count}</i></button></header>
-    <div className="cafe-store-banner"><div><small>FRESHLY PREPARED, JUST FOR YOU</small><h3>Good food.<br/><em>Good moments.</em></h3><p>Find your favourite, make it yours, and we’ll take it from here.</p><span><Flame size={13}/> Made fresh when you order</span></div><div className="cafe-banner-image" aria-hidden="true"/></div>
+  {view==="guest"?<div className={"cafe-guest-app cafe-theme-"+business.theme}>
+    <header className="cafe-store-header"><div className="cafe-store-brand"><span>{business.kind==="hotel"?<MapPin size={21}/>:business.kind==="restaurant"?<Utensils size={21}/>:<Coffee size={21}/>}</span><div><strong>{business.name}</strong><small>{business.descriptor}</small></div></div><label className="cafe-demo-business-picker"><small>DEMO BUSINESS</small><select value={business.id} onChange={event=>switchBusiness(event.target.value)}>{demoBusinesses.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select><ChevronDown size={12}/></label><div className="cafe-store-meta"><span><Clock3 size={14}/> Open · 8 AM – 9 PM</span><span><MapPin size={14}/> {business.location}</span></div><button className="cafe-guest-bag" onClick={()=>setShowMobileCart(true)}><ShoppingBag size={17}/><i>{count}</i></button></header>
+    <div className="cafe-store-banner"><div><small>{business.bannerKicker}</small><h3>{business.bannerTop}<br/><em>{business.bannerBottom}</em></h3><p>{business.bannerText}</p><span><Flame size={13}/> {business.kind==="hotel"?"Delivered to your room":"Freshly prepared when you order"}</span></div><div className="cafe-banner-image" aria-hidden="true"/></div>
     <div className="cafe-location-strip"><div><QrCode size={16}/><span>YOU ARE ORDERING FROM</span><strong>{location}</strong></div><span>Menu prices in NPR</span></div>
     <div className="cafe-menu-layout">
      <section className="cafe-menu-area">
       <div className="cafe-menu-intro"><div><small>OUR MENU</small><h3>Find your favourite.</h3></div><div className="cafe-menu-search"><Search size={16}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search dishes…"/></div></div>
-      <div className="cafe-category-list">{categories.map(item=><button key={item} className={category===item?"active":""} onClick={()=>setCategory(item)}>{item}</button>)}</div>
+      <div className="cafe-category-list">{business.categories.map(item=><button key={item} className={category===item?"active":""} onClick={()=>setCategory(item)}>{item}</button>)}</div>
       <div className="cafe-menu-results"><span>{filtered.length} items</span><span><Leaf size={13}/> Vegetarian options marked</span></div>
       <div className="cafe-menu-grid">{filtered.map(item=><article className="cafe-menu-item" key={item.id}>
        <div className="cafe-menu-item-image"><img src={item.image} alt={item.name} loading="lazy"/>{item.tag&&<span>{item.tag}</span>}</div>
@@ -115,7 +144,7 @@ export function CafeOrderingExperience(){
      </section>
      <aside className="cafe-order-aside">{orderSummary}</aside>
     </div>
-    <footer className="cafe-store-footer"><span><Coffee size={15}/> the daily table</span><small>Have a question? Ask our team at the counter.</small><span>Powered by <strong>Pentimo Digital</strong></span></footer>
+    <footer className="cafe-store-footer"><span>{business.kind==="hotel"?<MapPin size={15}/>:business.kind==="restaurant"?<Utensils size={15}/>:<Coffee size={15}/>} {business.name}</span><small>{business.kind==="hotel"?"Room service is available from your room.":"Have a question? Ask our team at the counter."}</small><span>Powered by <strong>Pentimo Digital</strong></span></footer>
     {showMobileCart&&<div className="cafe-mobile-cart-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setShowMobileCart(false)}}><div className="cafe-mobile-cart-sheet"><div className="cafe-mobile-cart-title"><strong>Your order</strong><button onClick={()=>setShowMobileCart(false)} aria-label="Close cart"><X size={19}/></button></div>{orderSummary}</div></div>}
     {customItem&&<div className="cafe-custom-modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setCustomItem(null)}}><section className="cafe-custom-modal"><button className="cafe-custom-close" onClick={()=>setCustomItem(null)} aria-label="Close customisation"><X size={18}/></button><img src={customItem.image} alt={customItem.name}/><div className="cafe-custom-content"><small>{customItem.category.toUpperCase()} · CUSTOMISE</small><h3>{customItem.name}</h3><p>{customItem.description}</p><strong>Add something extra</strong>{extras.map(extra=><label key={extra.name}><span><input type="checkbox" checked={selectedExtras.includes(extra.name)} onChange={event=>setSelectedExtras(current=>event.target.checked?[...current,extra.name]:current.filter(value=>value!==extra.name))}/>{extra.name}</span><b>+{money(extra.price)}</b></label>)}<button className="cafe-place-order" onClick={()=>addToCart(customItem,selectedExtras)}>Add to order · {money(customItem.price+selectedExtras.reduce((sum,name)=>sum+(extras.find(extra=>extra.name===name)?.price||0),0))}</button></div></section></div>}
    </div>:<OwnerDashboard/>}
