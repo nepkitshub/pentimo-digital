@@ -7,7 +7,7 @@ export async function generateMetadata():Promise<Metadata>{
  let description="Web development, graphic design, video editing and connected digital services.";
  try{
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL;const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if(url&&key){const response=await fetch(`${url}/rest/v1/pd_site_settings?select=settings&id=eq.1`,{headers:{apikey:key,Authorization:`Bearer ${key}`},cache:"no-store"});if(response.ok){const rows=await response.json() as {settings?:Record<string,string>}[];title=rows[0]?.settings?.seo_title||title;description=rows[0]?.settings?.seo_description||description;}}
+  if(url&&key){const response=await fetch(`${url}/rest/v1/pd_site_settings?select=settings&id=eq.1`,{headers:{apikey:key,Authorization:`Bearer ${key}`},next:{revalidate:60}});if(response.ok){const rows=await response.json() as {settings?:Record<string,string>}[];title=rows[0]?.settings?.seo_title||title;description=rows[0]?.settings?.seo_description||description;}}
  }catch{}
  return {title:{default:title,template:"%s | Pentimo Digital"},description,applicationName:"Pentimo Digital"};
 }
