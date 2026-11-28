@@ -50,7 +50,7 @@ export function Header(){
    </nav>
    <Link href="/contact" className="button button-small nav-cta">Start a project <ArrowUpRight size={15}/></Link>
    <button ref={menuButtonRef} className={`menu-toggle ${open?"is-open":""}`} type="button" aria-label={open?"Close section menu":"Open section menu"} aria-expanded={open} aria-controls="site-menu" onClick={()=>setOpen(v=>!v)}>
-    {open?<X size={23}/>:<Menu size={24}/>}
+    {open?<X size={23} strokeWidth={2}/>:<Menu size={25} strokeWidth={2}/>}<span className="menu-toggle-label">{open?"Close":"Menu"}</span>
    </button>
   </div>
   {open&&<div className="site-menu-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setOpen(false)}}>
