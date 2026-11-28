@@ -38,6 +38,21 @@ export function ContactForm({initialService=""}:ContactFormProps){
     message:String(data.get("message")||"").trim()
    });
    if(error)throw error;
+   try {
+    await fetch("/api/contact",{
+     method:"POST",headers:{"Content-Type":"application/json"},
+     body:JSON.stringify({
+      name:String(data.get("name")||"").trim(),
+      email:String(data.get("email")||"").trim(),
+      phone:String(data.get("phone")||"").trim(),
+      service:String(data.get("service")||"").trim(),
+      budget:String(data.get("budget")||"").trim(),
+      message:String(data.get("message")||"").trim()
+     })
+    });
+   } catch {
+    // The database submission remains successful when an email notification is unavailable.
+   }
    setState("success");
    setStatus("Thank you — your project enquiry has been received. Our team will review the details and get back to you.");
    form.reset();
@@ -53,7 +68,7 @@ export function ContactForm({initialService=""}:ContactFormProps){
   </div>
   <div className="content-grid">
    <div className="field"><label htmlFor="phone">Contact number</label><input id="phone" name="phone" type="tel" required maxLength={30} autoComplete="tel" inputMode="tel" placeholder="+977 98XXXXXXXX"/></div>
-   <div className="field"><label htmlFor="service">Service you’re interested in</label><select id="service" name="service" defaultValue={initialService}><option value="">Select a service</option>{serviceOptions.map(item=><option key={item} value={item}>{item}</option>)}</select></div>
+   <div className="field"><label htmlFor="service">Service you’re interested in</label><select id="service" name="service" defaultValue={initialService}><option value="">Select a service</option>{[...serviceOptions,...(initialService&&!serviceOptions.some(item=>item.toLowerCase()===initialService.toLowerCase())?[initialService]:[])].map(item=><option key={item} value={item}>{item}</option>)}</select></div>
   </div>
   <div className="field"><label htmlFor="budget">Estimated budget <span>(optional)</span></label><select id="budget" name="budget" defaultValue=""><option value="">Not decided yet</option><option>Under NPR 10,000</option><option>NPR 10,000–25,000</option><option>NPR 25,000–50,000</option><option>NPR 50,000–100,000</option><option>Above NPR 100,000</option><option>Prefer to discuss</option></select></div>
   <div className="field"><label htmlFor="message">Project details</label><textarea id="message" name="message" required minLength={10} maxLength={4000} rows={6} placeholder="Tell us what you want to create, who it is for, the pages or design items you need, features, references, preferred style, deadline, and anything else that will help us understand your project…"/></div>

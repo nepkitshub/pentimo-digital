@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent, type ChangeEvent } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, ExternalLink, FileImage, Globe, Inbox, LogOut, MessageSquareQuote, Plus, RefreshCw, Save, Settings, ShieldCheck, Star, Trash2, Upload, Wallet } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
+import { clearPublicDataCache } from "@/lib/site-data";
 
 type Tab = "overview" | "content" | "services" | "portfolio" | "faqs" | "enquiries" | "reviews" | "media";
 type SettingsData = Record<string, string>;
@@ -65,8 +66,7 @@ const fields = [
  {key:"tiktok_url",label:"TikTok URL",group:"Social links"},
  {key:"linkedin_url",label:"LinkedIn URL",group:"Social links"},
  {key:"whatsapp_url",label:"WhatsApp link",group:"Social links"},
- {key:"logo_mark_url",label:"Logo symbol URL",group:"Branding"},
- {key:"logo_wordmark_url",label:"Wordmark URL",group:"Branding"},
+ {key:"logo_full_url",label:"Complete logo URL",group:"Branding"},
  {key:"seo_title",label:"Browser and search title",group:"SEO"},
  {key:"seo_description",label:"Search description",group:"SEO",multi:true}
 ] as const;
@@ -152,12 +152,15 @@ export default function AdminPage() {
  async function signOut(){await db().auth.signOut();setAuthenticated(false);setUserEmail("")}
  async function saveSettings(event:FormEvent<HTMLFormElement>) {
   event.preventDefault();setBusy(true);setError("");setNotice("");
-  try {const {error}=await db().from("pd_site_settings").update({settings,updated_at:new Date().toISOString()}).eq("id",1);if(error)throw error;say("Website content and settings saved.")}
+  try {const {error}=await db().from("pd_site_settings").update({settings,updated_at:new Date().toISOString()}).eq("id",1);if(error)throw error;clearPublicDataCache();say("Website content and settings saved.")}
   catch(reason){setError(reason instanceof Error?reason.message:"Could not save settings.")}
   finally{setBusy(false)}
  }
  async function uploadFile(file:File,folder:string) {
-  const ext=file.name.split(".").pop()||"jpg";
+  const allowedTypes:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+  const ext=allowedTypes[file.type];
+  if(!ext)throw new Error("Choose a JPG, PNG, or WebP image.");
+  if(file.size>8*1024*1024)throw new Error("Images must be 8 MB or smaller.");
   const path=folder+"/"+Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;
   const {error}=await db().storage.from("pd-assets").upload(path,file,{upsert:false,contentType:file.type});
   if(error)throw error;
@@ -173,50 +176,55 @@ export default function AdminPage() {
  }
  async function saveService(service:Service) {
   if(!service.title.trim()||!service.slug.trim()){setError("A service title and URL slug are required.");return}
+  const slug=service.slug.trim().toLowerCase().replace(/[^a-z0-9-]/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"");
+  if(!slug){setError("The service URL must contain letters or numbers.");return}
+  if(services.some(item=>item.id!==service.id&&item.slug===slug)){setError("That service URL is already in use.");return}
+  if(service.starting_price!==null&&(!Number.isFinite(service.starting_price)||service.starting_price<0)){setError("The starting price must be a valid non-negative number.");return}
   const {error}=await db().from("pd_services").update({
-   title:service.title.trim(),slug:service.slug.trim().toLowerCase().replace(/[^a-z0-9-]/g,"-"),
-   summary:service.summary,description:service.description,starting_price:service.starting_price,
-   currency:service.currency||"NPR",price_note:service.price_note,image_url:service.image_url,
-   is_active:service.is_active,sort_order:service.sort_order
+   title:service.title.trim(),slug,summary:service.summary,description:service.description,
+   starting_price:service.starting_price,currency:service.currency||"NPR",price_note:service.price_note,
+   image_url:service.image_url,is_active:service.is_active,sort_order:service.sort_order
   }).eq("id",service.id);
-  if(error)setError(error.message);else say(service.title+" updated.");
+  if(error)setError(error.message);else{clearPublicDataCache();say(service.title+" updated.")}
  }
  async function addService(event:FormEvent<HTMLFormElement>) {
   event.preventDefault();setBusy(true);setError("");
   const slug=newService.title.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-  try{const {error}=await db().from("pd_services").insert({...newService,slug,price_note:"Custom quote based on project scope",currency:"NPR",is_active:true,sort_order:services.length+1});if(error)throw error;setNewService({title:"",summary:"",description:""});await loadAll();say("Service added.")}
+  if(!slug){setError("Use a service title containing English letters or numbers to create its URL.");setBusy(false);return}
+  if(services.some(service=>service.slug===slug)){setError("A service with this URL slug already exists. Use a distinct title.");setBusy(false);return}
+  try{const {error}=await db().from("pd_services").insert({...newService,slug,price_note:"Custom quote based on project scope",currency:"NPR",is_active:true,sort_order:services.length+1});if(error)throw error;clearPublicDataCache();setNewService({title:"",summary:"",description:""});await loadAll();say("Service added.")}
   catch(reason){setError(reason instanceof Error?reason.message:"Could not add service.")}
   finally{setBusy(false)}
  }
  async function addProject(event:FormEvent<HTMLFormElement>) {
   event.preventDefault();setBusy(true);setError("");
-  try{const {error}=await db().from("pd_portfolio").insert({...newProject,is_published:false,sort_order:projects.length+1});if(error)throw error;setNewProject({title:"",category:"",summary:"",image_url:"",project_url:""});await loadAll();say("Project saved as a draft.")}
+  try{const {error}=await db().from("pd_portfolio").insert({...newProject,is_published:false,sort_order:projects.length+1});if(error)throw error;clearPublicDataCache();setNewProject({title:"",category:"",summary:"",image_url:"",project_url:""});await loadAll();say("Project saved as a draft.")}
   catch(reason){setError(reason instanceof Error?reason.message:"Could not add project.")}
   finally{setBusy(false)}
  }
  async function saveProject(project:Project) {
   const {error}=await db().from("pd_portfolio").update({title:project.title,category:project.category,summary:project.summary,image_url:project.image_url,project_url:project.project_url,is_published:project.is_published,sort_order:project.sort_order,updated_at:new Date().toISOString()}).eq("id",project.id);
-  if(error)setError(error.message);else say("Project saved.");
+  if(error)setError(error.message);else{clearPublicDataCache();say("Project saved.");}
  }
  async function deleteProject(id:string) {
   if(!confirm("Delete this portfolio item?"))return;
   const {error}=await db().from("pd_portfolio").delete().eq("id",id);
-  if(error)setError(error.message);else{setProjects(rows=>rows.filter(row=>row.id!==id));say("Project deleted.")}
+  if(error)setError(error.message);else{clearPublicDataCache();setProjects(rows=>rows.filter(row=>row.id!==id));say("Project deleted.")}
  }
  async function addFaq(event:FormEvent<HTMLFormElement>) {
   event.preventDefault();setBusy(true);setError("");
-  try{const {error}=await db().from("pd_faqs").insert({...newFaq,is_active:true,sort_order:faqs.length+1});if(error)throw error;setNewFaq({question:"",answer:""});await loadAll();say("FAQ added.")}
+  try{const {error}=await db().from("pd_faqs").insert({...newFaq,is_active:true,sort_order:faqs.length+1});if(error)throw error;clearPublicDataCache();setNewFaq({question:"",answer:""});await loadAll();say("FAQ added.")}
   catch(reason){setError(reason instanceof Error?reason.message:"Could not add FAQ.")}
   finally{setBusy(false)}
  }
  async function saveFaq(faq:Faq) {
   const {error}=await db().from("pd_faqs").update({question:faq.question,answer:faq.answer,is_active:faq.is_active,sort_order:faq.sort_order,updated_at:new Date().toISOString()}).eq("id",faq.id);
-  if(error)setError(error.message);else say("FAQ saved.");
+  if(error)setError(error.message);else{clearPublicDataCache();say("FAQ saved.");}
  }
  async function deleteFaq(id:string) {
   if(!confirm("Delete this FAQ?"))return;
   const {error}=await db().from("pd_faqs").delete().eq("id",id);
-  if(error)setError(error.message);else{setFaqs(rows=>rows.filter(row=>row.id!==id));say("FAQ deleted.")}
+  if(error)setError(error.message);else{clearPublicDataCache();setFaqs(rows=>rows.filter(row=>row.id!==id));say("FAQ deleted.")}
  }
  async function updateEnquiry(id:string,status:string) {
   const {error}=await db().from("pd_enquiries").update({status}).eq("id",id);
@@ -229,12 +237,12 @@ export default function AdminPage() {
  }
  async function publishReview(id:string,is_published:boolean) {
   const {error}=await db().from("pd_reviews").update({is_published}).eq("id",id);
-  if(error)setError(error.message);else{setReviews(rows=>rows.map(row=>row.id===id?{...row,is_published}:row));say(is_published?"Review published.":"Review hidden.")}
+  if(error)setError(error.message);else{clearPublicDataCache();setReviews(rows=>rows.map(row=>row.id===id?{...row,is_published}:row));say(is_published?"Review published.":"Review hidden.")}
  }
  async function deleteReview(id:string) {
   if(!confirm("Delete this review?"))return;
   const {error}=await db().from("pd_reviews").delete().eq("id",id);
-  if(error)setError(error.message);else{setReviews(rows=>rows.filter(row=>row.id!==id));say("Review deleted.")}
+  if(error)setError(error.message);else{clearPublicDataCache();setReviews(rows=>rows.filter(row=>row.id!==id));say("Review deleted.")}
  }
 
  const pendingReviews=reviews.filter(row=>!row.is_published).length;
@@ -272,7 +280,7 @@ export default function AdminPage() {
     <form onSubmit={saveSettings}>
      {["Homepage","Homepage sections","About","Reviews & FAQs","Footer","Contact","Social links","Branding","Chatbot","SEO"].map(group=><div className="admin-content-group" key={group}><h4>{group}</h4><div className="admin-content-fields">
       {fields.filter(field=>field.group===group).map(field=><label className={"multi" in field&&field.multi?"span-two":""} key={field.key}>{field.label}{"multi" in field&&field.multi?<textarea rows={3} value={settings[field.key]||""} onChange={e=>setSettings(s=>({...s,[field.key]:e.target.value}))}/>:<input value={settings[field.key]||""} onChange={e=>setSettings(s=>({...s,[field.key]:e.target.value}))}/>}</label>)}
-      {group==="Branding"&&<><label>Upload logo symbol<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>void uploadSetting(e,"logo_mark_url","branding")}/></label><label>Upload wordmark<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>void uploadSetting(e,"logo_wordmark_url","branding")}/></label></>}
+      {group==="Branding"&&<label>Upload complete logo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>void uploadSetting(e,"logo_full_url","branding")}/></label>}
      </div></div>)}
      <button className="button button-primary" type="submit" disabled={busy}><Save size={16}/> Save website content</button>
     </form>

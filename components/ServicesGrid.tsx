@@ -36,7 +36,7 @@ export function ServicesGrid({limit}:{limit?:number}){
  return <div className="service-grid">{shown.map((service,index)=>{
   const Icon=icons[index%icons.length];
   return <Link href={`/services/${service.slug}`} className="service-card" key={service.id}>
-   <div className="service-card-media"><img src={service.image_url||imageBySlug[service.slug]} alt={service.title+" project visual"} loading={index<3?"eager":"lazy"} decoding="async"/><span className="service-number">{String(service.sort_order).padStart(2,"0")}</span></div>
+   <div className="service-card-media">{(service.image_url||imageBySlug[service.slug])?<img src={service.image_url||imageBySlug[service.slug]} alt={service.title+" project visual"} loading={index<3?"eager":"lazy"} decoding="async"/>:<div className="service-card-placeholder" aria-hidden="true"><Icon size={42}/></div>}<span className="service-number">{String(service.sort_order).padStart(2,"0")}</span></div>
    <div className="service-card-body"><span className="service-icon"><Icon size={21}/></span><h3>{service.title}</h3><p>{service.summary}</p><div className="service-card-bottom"><small>{service.starting_price!==null?`From ${service.currency} ${Number(service.starting_price).toLocaleString("en-IN")}`:"Custom quotation"}</small><ArrowUpRight size={17}/></div></div>
   </Link>;
  })}</div>;

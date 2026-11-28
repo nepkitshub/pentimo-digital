@@ -16,28 +16,48 @@ export function ServiceAssistant() {
   const [busy,setBusy]=useState(false);
   const [suggestions,setSuggestions]=useState(starters);
   const scrollRef=useRef<HTMLDivElement>(null);
+  const conversationVersion=useRef(0);
   useEffect(()=>{if(open)scrollRef.current?.scrollTo({top:scrollRef.current.scrollHeight,behavior:"smooth"})},[messages,open,busy]);
-  useEffect(()=>{let active=true;fetch("/api/assistant").then(r=>r.ok?r.json():null).then(data=>{if(active&&data?.greeting)setMessages([{role:"assistant",content:String(data.greeting)}]);if(active&&data?.enabled===false)setSuggestions(["Contact the team","View services"])}).catch(()=>undefined);return()=>{active=false}},[]);
-  function resetConversation(){setMessages([{role:"assistant",content:"Let’s start a new conversation. What would you like help planning?"}]);setSuggestions(starters);setInput("");setBusy(false);}
+  useEffect(()=>{
+    let active=true;
+    const initialVersion=conversationVersion.current;
+    fetch("/api/assistant").then(response=>response.ok?response.json():null).then(data=>{
+      if(!active||initialVersion!==conversationVersion.current)return;
+      if(data?.greeting)setMessages(current=>current.length===1&&current[0].role==="assistant"
+        ?[{role:"assistant",content:String(data.greeting)}]:current);
+      if(data?.enabled===false)setSuggestions(["Contact the team","View services"]);
+    }).catch(()=>undefined);
+    return()=>{active=false};
+  },[]);
+  function resetConversation(){
+    conversationVersion.current+=1;
+    setMessages([{role:"assistant",content:"Let’s start a new conversation. What would you like help planning?"}]);
+    setSuggestions(starters);setInput("");setBusy(false);
+  }
   useEffect(()=>{if(!open)return;const old=document.body.style.overflow;document.body.style.overflow="hidden";return()=>{document.body.style.overflow=old}},[open]);
 
   async function sendMessage(event?:FormEvent<HTMLFormElement>,prompt?:string) {
     event?.preventDefault();
     const content=(prompt??input).trim();
     if(!content||busy)return;
+    const requestVersion=conversationVersion.current;
     const history=[...messages,{role:"user" as const,content}].slice(-12);
     setMessages(history);setInput("");setBusy(true);
     try {
       const response=await fetch("/api/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history})});
       const data=await response.json() as AssistantReply & {message?:string};
       if(!response.ok)throw new Error(data.message||"Please try again.");
+      if(requestVersion!==conversationVersion.current)return;
       const assistantMessage:Message={role:"assistant",content:data.reply};
       setMessages(current=>[...current,assistantMessage].slice(-14));
       setSuggestions(data.suggestions?.length?data.suggestions:["Tell me more about the price.","What would you need from me?","How do I request a quotation?"]);
     } catch(error) {
+      if(requestVersion!==conversationVersion.current)return;
       setMessages(current=>[...current,{role:"assistant",content:error instanceof Error?error.message:"Your message could not be sent."}]);
       setSuggestions(["Try again","View services","Contact the team"]);
-    } finally {setBusy(false)}
+    } finally {
+      if(requestVersion===conversationVersion.current)setBusy(false);
+    }
   }
 
   function choose(prompt:string) {
