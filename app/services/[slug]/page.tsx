@@ -10,7 +10,7 @@ type Service={id:string;slug:string;title:string;summary:string;description:stri
 export default function ServiceDetailPage(){
  const params=useParams<{slug:string}>();const slug=String(params.slug||"");
  const [service,setService]=useState<Service|null>(null);const [loading,setLoading]=useState(true);
- useEffect(()=>{let active=true;if(!slug)return;getSupabase().from("pd_services").select("id,slug,title,summary,description,image_url,starting_price,currency,price_note").eq("slug",slug).eq("is_active",true).maybeSingle().then(({data})=>{if(active)setService(data as Service|null);if(active)setLoading(false)}).catch(()=>setLoading(false));return()=>{active=false}},[slug]);
+ useEffect(()=>{let active=true;if(!slug)return;getSupabase().from("pd_services").select("id,slug,title,summary,description,image_url,starting_price,currency,price_note").eq("slug",slug).eq("is_active",true).maybeSingle().then(({data})=>{if(active)setService(data as Service|null);if(active)setLoading(false)}).then(undefined,()=>setLoading(false));return()=>{active=false}},[slug]);
  if(loading)return <main className="section"><div className="container">Loading service…</div></main>;
  if(!service)return <main className="section"><div className="container"><h1>Service not found</h1><Link href="/services">Back to all services</Link></div></main>;
  const points=service.description.split(/\n|•|;/).map(x=>x.trim()).filter(Boolean);
