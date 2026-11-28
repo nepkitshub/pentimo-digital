@@ -780,3 +780,11 @@ button:disabled{cursor:not-allowed}
   html{scroll-behavior:auto}
   *,*::before,*::after{scroll-behavior:auto!important}
 }
+
+.service-card-placeholder{
+  width:100%;height:100%;display:grid;place-items:center;
+  color:#2d70b8;background:
+    radial-gradient(circle at 75% 20%,rgba(5,183,220,.2),transparent 35%),
+    linear-gradient(135deg,#e8f2ff 0%,#dceaff 48%,#eaf7fb 100%);
+}
+.service-card-placeholder svg{filter:drop-shadow(0 8px 16px rgba(7,75,150,.12))}
