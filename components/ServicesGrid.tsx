@@ -3,7 +3,7 @@
 import {useEffect,useState} from "react";
 import Link from "next/link";
 import {ArrowUpRight,Code2,Palette,Clapperboard,Cpu,Megaphone} from "lucide-react";
-import {getSupabase} from "@/lib/supabase";
+import {getActiveServices} from "@/lib/site-data";
 
 type Service={id:string;slug:string;title:string;summary:string;image_url:string;starting_price:number|null;currency:string;price_note:string;sort_order:number};
 const icons=[Code2,Palette,Clapperboard,Megaphone,Cpu];
