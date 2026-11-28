@@ -118,7 +118,7 @@ export function ServiceAssistant() {
       setMessages(current=>{
         const last=current[current.length-1];
         if(last?.role==="assistant"&&!last.content)return [...current.slice(0,-1),createAssistantMessage(message)];
-        return [...current,{role:"assistant" as const,content:message}].slice(-14);
+        return [...current,createAssistantMessage(message)].slice(-14);
       });
       setSuggestions(["Try again","View services","Contact the team"]);
     } finally {
