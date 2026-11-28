@@ -13,7 +13,7 @@ async function getSiteCopy():Promise<Copy>{
  const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
  if(!url||!key)return {};
  try{
-  const response=await fetch(`${url}/rest/v1/pd_site_settings?select=settings&id=eq.1`,{headers:{apikey:key,Authorization:`Bearer ${key}`},cache:"no-store"});
+  const response=await fetch(`${url}/rest/v1/pd_site_settings?select=settings&id=eq.1`,{headers:{apikey:key,Authorization:`Bearer ${key}`},next:{revalidate:60}});
   if(!response.ok)return {};
   const rows=await response.json() as {settings?:Copy}[];
   return rows[0]?.settings||{};
