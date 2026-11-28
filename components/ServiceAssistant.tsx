@@ -7,6 +7,8 @@ import { Bot, ChevronDown, MessageCircle, RotateCcw, Send, X } from "lucide-reac
 type Message={role:"user"|"assistant";content:string};
 type AssistantReply={reply:string;suggestions?:string[];mode?:"ai"|"guide"};
 
+function createAssistantMessage(content:string):Message{return {role:"assistant",content};}
+
 const starters=["What services do you offer?","How is a website priced?","I need help choosing a service."];
 
 export function ServiceAssistant() {
@@ -59,7 +61,7 @@ export function ServiceAssistant() {
       if(contentType.includes("text/event-stream")){
         const mode=response.headers.get("X-Assistant-Mode");
         if(mode==="ai"||mode==="guide")setAssistantMode(mode);
-        setMessages([...history,{role:"assistant" as const,content:""}].slice(-14));
+        setMessages([...history,createAssistantMessage("")].slice(-14));
         const reader=response.body?.getReader();
         if(!reader)throw new Error("The live response could not be read.");
         const decoder=new TextDecoder();
@@ -82,7 +84,7 @@ export function ServiceAssistant() {
               setMessages(current=>{
                 const last=current[current.length-1];
                 if(last?.role==="assistant")return [...current.slice(0,-1),{...last,content:last.content+delta}];
-                return [...current,{role:"assistant" as const,content:delta}].slice(-14);
+                return [...current,createAssistantMessage(delta)].slice(-14);
               });
             }
           }catch{/* Ignore non-JSON keep-alive frames. */}
@@ -107,7 +109,7 @@ export function ServiceAssistant() {
         const data=await response.json() as AssistantReply & {message?:string};
         if(data.mode==="ai"||data.mode==="guide")setAssistantMode(data.mode);
         if(requestVersion!==conversationVersion.current)return;
-        setMessages(current=>[...current,{role:"assistant" as const,content:data.reply}].slice(-14));
+        setMessages(current=>[...current,createAssistantMessage(data.reply)].slice(-14));
         setSuggestions(data.suggestions?.length?data.suggestions:["Tell me more about the price.","What would you need from me?","How do I request a quotation?"]);
       }
     } catch(error) {
@@ -115,7 +117,7 @@ export function ServiceAssistant() {
       const message=error instanceof Error?error.message:"Your message could not be sent.";
       setMessages(current=>{
         const last=current[current.length-1];
-        if(last?.role==="assistant"&&!last.content)return [...current.slice(0,-1),{role:"assistant" as const,content:message}];
+        if(last?.role==="assistant"&&!last.content)return [...current.slice(0,-1),createAssistantMessage(message)];
         return [...current,{role:"assistant" as const,content:message}].slice(-14);
       });
       setSuggestions(["Try again","View services","Contact the team"]);
