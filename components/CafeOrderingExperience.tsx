@@ -1,11 +1,27 @@
 "use client";
 
 import {useMemo,useState} from "react";
-import {ArrowUpRight,Bell,Check,CheckCircle2,ChevronDown,Clock3,Coffee,Flame,Leaf,MapPin,Minus,Plus,QrCode,Search,ShoppingBag,SlidersHorizontal,Utensils,X} from "lucide-react";
+import {ArrowUpRight,Bell,Check,CheckCircle2,ChevronDown,Clock3,Coffee,Flame,Leaf,MapPin,Minus,Plus,QrCode,Search,ShoppingBag,SlidersHorizontal,Smartphone,Utensils,X} from "lucide-react";
 
 type MenuCategory="Coffee"|"Breakfast"|"Mains"|"Desserts"|"Cold drinks";
 type MenuItem={id:number;name:string;description:string;category:MenuCategory;price:number;image:string;tag?:string;diet?:string;customizable?:boolean};
 type CartLine={item:MenuItem;quantity:number;extras:string[]};
+type DemoBusiness={
+ id:string;
+ name:string;
+ descriptor:string;
+ location:string;
+ theme:"cafe"|"restaurant"|"hotel";
+ kind:"cafe"|"restaurant"|"hotel";
+ bannerKicker:string;
+ bannerTop:string;
+ bannerBottom:string;
+ bannerText:string;
+ categories:string[];
+ locations:string[];
+ defaultLocation:string;
+ menuItems:MenuItem[];
+};
 const categories=["All","Coffee","Breakfast","Mains","Desserts","Cold drinks"];
 const dailyTableMenu:MenuItem[]=[
  {id:1,name:"House cappuccino",description:"Double espresso, steamed milk and soft cocoa dust.",category:"Coffee",price:260,image:"https://images.unsplash.com/photo-1570968915860-54d5c301fa9f?auto=format&fit=crop&w=900&q=82",tag:"Guest favourite",customizable:true},
@@ -19,7 +35,7 @@ const dailyTableMenu:MenuItem[]=[
 ];
 const extras=[{name:"Extra espresso shot",price:70},{name:"Oat milk",price:60},{name:"Vanilla syrup",price:40}];
 
-const demoBusinesses=[
+const demoBusinesses:DemoBusiness[]=[
  {id:"daily-table",name:"The Daily Table",descriptor:"CAFÉ · KATHMANDU",location:"Lazimpat, Kathmandu",theme:"cafe",kind:"cafe",bannerKicker:"FRESHLY PREPARED, JUST FOR YOU",bannerTop:"Good food.",bannerBottom:"Good moments.",bannerText:"Find your favourite, make it yours, and we’ll take it from here.",categories:["All","Coffee","Breakfast","Mains","Desserts","Cold drinks"],locations:["Table 08","Table 04","Table 12","Takeaway counter"],defaultLocation:"Table 08",menuItems:dailyTableMenu},
  {id:"karma-kitchen",name:"Karma Kitchen",descriptor:"RESTAURANT · PATAN",location:"Mangal Bazaar, Lalitpur",theme:"restaurant",kind:"restaurant",bannerKicker:"LOCAL FLAVOUR, MADE WITH CARE",bannerTop:"Gather around.",bannerBottom:"Eat well.",bannerText:"Nepali favourites and comforting plates, prepared fresh for your table.",categories:["All","Breakfast","Mains","Desserts","Cold drinks"],locations:["Table 03","Table 05","Table 11","Takeaway counter"],defaultLocation:"Table 05",menuItems:[
   {id:21,name:"Karma thali set",description:"Seasonal tarkari, dal, rice, achar and greens.",category:"Mains",price:520,image:"https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=900&q=82",tag:"House special"},
@@ -37,7 +53,7 @@ const demoBusinesses=[
   {id:35,name:"Fresh seasonal fruit",description:"A chilled selection of seasonal fruit.",category:"Desserts",price:350,image:"https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?auto=format&fit=crop&w=900&q=82",diet:"Vegetarian"},
   {id:36,name:"Fresh lime soda",description:"Fresh lime, sparkling water and a hint of mint.",category:"Cold drinks",price:220,image:"https://images.unsplash.com/photo-1513558161293-caf765edfd47?auto=format&fit=crop&w=900&q=82"}
  ]}
-] as const;
+];
 
 const money=(value:number)=>"NPR "+value.toLocaleString("en-IN");
 
