@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { ArrowUpRight, Bot, LoaderCircle, Send, Sparkles } from "lucide-react";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };

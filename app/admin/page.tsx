@@ -108,11 +108,12 @@ export default function AdminPage() {
   async function saveService(service: Service) {
     setError(""); setNotice("");
     const value = prices[service.id]?.trim();
-    const starting_price = value ? Number(value) : null;
-    if (value && (!Number.isFinite(starting_price) || starting_price < 0)) {
+    const parsedPrice = value ? Number(value) : null;
+    if (parsedPrice !== null && (!Number.isFinite(parsedPrice) || parsedPrice < 0)) {
       setError("Enter a valid starting price or leave it blank for a custom quote.");
       return;
     }
+    const starting_price = parsedPrice;
     const price_note = notes[service.id]?.trim() || "Custom quote based on project scope";
     const { error } = await getSupabase().from("pd_services").update({ starting_price, price_note, updated_at: new Date().toISOString() }).eq("id", service.id);
     if (error) setError(error.message);
