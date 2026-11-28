@@ -23,6 +23,14 @@ The portal manages:
 - Customer reviews, public review display, and publication approval
 - Uploaded images in the Supabase Storage media library
 
+## Café, restaurant & hotel projects
+
+- Public concept page: `/work/cafe-hotel-ordering` (interactive sample experience; guest orders are not sent to a real business).
+- Pentimo administrators manage business workspaces, assigned layouts, feature switches, and pause/reactivate controls from `/admin` → Café & Hotel.
+- Business owners use the separate `/cafe-admin` sign-in and can manage only the tenants assigned to their account.
+- Café data is stored in tenant-scoped Supabase tables with Row Level Security. Order changes are configured for Supabase Realtime.
+- Before operating as a live ordering product, the guest order-submission API, downloadable QR generation, payment integration, kitchen-ticket routing, and owner invitation flow still need to be completed.
+
 ## Stack
 Next.js App Router, React, TypeScript, Supabase PostgreSQL/Auth/Storage, and Vercel.
 
