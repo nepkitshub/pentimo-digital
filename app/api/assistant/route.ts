@@ -41,6 +41,36 @@ function checkRateLimit(request:Request):{allowed:boolean;retryAfter:number}{
  return {allowed:true,retryAfter:0};
 }
 
+function createStreamingReply(reply:string,suggestions:string[],mode:"ai"|"guide"):Response {
+  const encoder = new TextEncoder();
+  const words = reply.match(/\S+\s*/g) || [reply];
+  const chunks:string[] = [];
+  for (let i=0; i<words.length; i+=5) chunks.push(words.slice(i,i+5).join(""));
+  let index = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (index < chunks.length) {
+        const payload = {choices:[{delta:{content:chunks[index++]}}]};
+        controller.enqueue(encoder.encode("data: " + JSON.stringify(payload) + "\n\n"));
+        return;
+      }
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      controller.close();
+    }
+  });
+  return new Response(stream,{
+    status:200,
+    headers:{
+      "Content-Type":"text/event-stream; charset=utf-8",
+      "Cache-Control":"no-cache, no-transform",
+      "Connection":"keep-alive",
+      "X-Accel-Buffering":"no",
+      "X-Assistant-Mode":mode,
+      "X-Assistant-Suggestions":encodeURIComponent(JSON.stringify(suggestions))
+    }
+  });
+}
+
 function topicFrom(text:string):string{
  const t=text.toLowerCase();
  if(/website|web development|e-?commerce|online store|landing page|web app/.test(t))return "web development";
@@ -123,12 +153,14 @@ export async function POST(request:Request){
   const topic=inferTopic(messages);
   const fallback=guidedReply(messages,services,faqs,settings.assistant_contact_prompt);
   const suggestions=suggestionsFor(latest,topic);
+  const streamRequested=body.stream===true;
   const apiKey=process.env.OPENAI_API_KEY;
-  if(!apiKey)return NextResponse.json({reply:fallback,suggestions,mode:"guide" as const});
+  if(!apiKey)return streamRequested
+    ? createStreamingReply(fallback,suggestions,"guide")
+    : NextResponse.json({reply:fallback,suggestions,mode:"guide" as const});
   const serviceContext=services.map(s=>"- "+s.title+": "+s.summary+"\n  What we do: "+(s.description||"Discuss the exact scope with our team.")+"\n  Pricing: "+(s.starting_price!==null?"from "+s.currency+" "+s.starting_price:s.price_note)).join("\n");
   const faqContext=faqs.map(f=>"Q: "+f.question+"\nA: "+f.answer).join("\n");
   const systemPrompt="You are the Pentimo Digital project consultant and service guide. You are in an ongoing conversation, not a one-question FAQ bot. Treat all supplied messages as the conversation history and resolve short follow-ups such as 'what about price?', 'tell me more', 'is that included?', 'how long?', and 'what else?' using previous messages. Never reset the conversation or repeat the greeting after the first turn. Remember the visitor’s service choice, goals, budget, requirements, constraints and timeline. Answer the exact latest question first, then add useful context. Ask at most one relevant follow-up question at a time. If the visitor changes topic, follow the new topic. Offer comparisons and practical next steps when requested. Never invent fixed prices, discounts, client results, guarantees, addresses, delivery dates or portfolio projects. If no numeric starting price is listed, explain that a custom quote is prepared after scope review. Give detailed, accurate guidance on each service: Web Development includes business websites, landing pages, portfolios, e-commerce, custom web applications, forms, booking, CMS options, SEO structure and integrations. Graphic Design includes logo systems, identity, colour and typography, social media, campaign designs, print items, presentations, packaging and website graphics. Video Editing includes reels, product/promotional videos, long-form edits, captions, titles, colour, sound and motion graphics. Digital Solutions includes workflow automation, APIs, dashboards, forms, reporting and technical consultation. Online marketing at Pentimo Digital can include content planning, social media support, campaign creative and promotional coordination. Describe the platforms, audience and goals; explain scope and pricing only from the saved service records, and do not invent results or guarantees. Keep answers natural, specific and concise, not robotic or overly sales-focused. Do not describe yourself as an AI. Service records:\n"+serviceContext+"\nFAQs:\n"+faqContext+"\nPreferred response style: "+(settings.assistant_tone||"clear, helpful, professional and conversational")+".";
-  const streamRequested=body.stream===true;
   let response:Response;
   try{
    response=await fetch("https://api.openai.com/v1/chat/completions",{
@@ -138,9 +170,13 @@ export async function POST(request:Request){
     cache:"no-store",signal:AbortSignal.timeout(30_000)
    });
   }catch{
-   return NextResponse.json({reply:fallback,suggestions,mode:"guide" as const});
+   return streamRequested
+    ? createStreamingReply(fallback,suggestions,"guide")
+    : NextResponse.json({reply:fallback,suggestions,mode:"guide" as const});
   }
-  if(!response.ok||!response.body)return NextResponse.json({reply:fallback,suggestions,mode:"guide" as const});
+  if(!response.ok||!response.body)return streamRequested
+    ? createStreamingReply(fallback,suggestions,"guide")
+    : NextResponse.json({reply:fallback,suggestions,mode:"guide" as const});
   if(streamRequested){
    return new Response(response.body,{
     status:200,
