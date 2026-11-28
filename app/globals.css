@@ -692,7 +692,7 @@ button,input,textarea,select{font:inherit}
 }
 body{overflow-x:hidden}
 img{max-width:100%}
-.brand-full-logo{aspect-ratio:420/155}
+.brand-full-logo{aspect-ratio:420/126}
 .service-enquiry-modal{width:min(720px,calc(100vw - 32px));max-height:calc(100dvh - 36px);overflow:auto;padding:26px;background:#fff;border-radius:16px;box-shadow:0 28px 90px rgba(4,17,42,.3);position:relative}
 .service-enquiry-modal .contact-form{margin-top:18px}
 .service-enquiry-modal .modal-close{position:sticky;float:right;top:0;z-index:2}
