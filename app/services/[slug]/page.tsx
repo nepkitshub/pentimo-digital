@@ -63,6 +63,16 @@ const contentBySlug:Record<string,ServiceContent>={
  }
 };
 
+function fallbackService(slug:string):Service|null {
+ const detail=contentBySlug[slug];
+ if(!detail)return null;
+ return {
+  id:slug,slug,title:detail.title,summary:detail.summary,description:detail.intro,
+  image_url:detail.image,starting_price:null,currency:"NPR",
+  price_note:"Custom quotation based on your requirements",sort_order:0
+ };
+}
+
 export default function ServiceDetailPage(){
  const params=useParams<{slug:string}>();
  const slug=String(params.slug||"");

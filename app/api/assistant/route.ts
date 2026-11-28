@@ -9,7 +9,7 @@ async function readPublicRows<T>(table:string,select:string,filters:string):Prom
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL;const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
  if(!url||!key)return [];
  try{
-  const response=await fetch(url+"/rest/v1/"+table+"?select="+select+"&"+filters,{headers:{apikey:key,Authorization:"Bearer "+key},cache:"no-store"});
+  const response=await fetch(url+"/rest/v1/"+table+"?select="+select+"&"+filters,{headers:{apikey:key,Authorization:"Bearer "+key},next:{revalidate:60}});
   return response.ok?await response.json() as T[]:[];
  }catch{return []}
 }
@@ -23,6 +23,24 @@ async function getAssistantSettings():Promise<Record<string,string>>{
  const rows=await readPublicRows<{settings:Record<string,string>}>("pd_site_settings","settings","id=eq.1");
  return rows[0]?.settings||{};
 }
+// Best-effort per-runtime rate guard; shared KV is required for global serverless limits.
+const requestCounts=new Map<string,{count:number;resetAt:number}>();
+const RATE_WINDOW_MS=60_000;
+const RATE_LIMIT=20;
+function checkRateLimit(request:Request):{allowed:boolean;retryAfter:number}{
+ const now=Date.now();
+ const address=request.headers.get("x-real-ip")||request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";
+ const current=requestCounts.get(address);
+ if(!current||current.resetAt<=now){
+  requestCounts.set(address,{count:1,resetAt:now+RATE_WINDOW_MS});
+  if(requestCounts.size>1000)for(const [key,value] of requestCounts)if(value.resetAt<=now)requestCounts.delete(key);
+  return {allowed:true,retryAfter:0};
+ }
+ if(current.count>=RATE_LIMIT)return {allowed:false,retryAfter:Math.max(1,Math.ceil((current.resetAt-now)/1000))};
+ current.count+=1;
+ return {allowed:true,retryAfter:0};
+}
+
 function topicFrom(text:string):string{
  const t=text.toLowerCase();
  if(/website|web development|e-?commerce|online store|landing page|web app/.test(t))return "web development";
@@ -88,6 +106,11 @@ export async function GET(){
  return NextResponse.json({enabled:settings.assistant_enabled!=="false",greeting:settings.assistant_greeting||"Hi! Tell me what you’re working on. I can help you compare services, understand project costs, and plan your next step."});
 }
 export async function POST(request:Request){
+ const rate=checkRateLimit(request);
+ if(!rate.allowed)return NextResponse.json(
+  {message:"You’ve sent several messages in a short time. Please wait a moment and try again."},
+  {status:429,headers:{"Retry-After":String(rate.retryAfter)}}
+ );
  try{
   const body=await request.json() as {message?:string;messages?:ChatMessage[]};
   const messages=(Array.isArray(body.messages)?body.messages:body.message?[{role:"user" as const,content:body.message}]:[])
@@ -105,10 +128,16 @@ export async function POST(request:Request){
   const serviceContext=services.map(s=>"- "+s.title+": "+s.summary+"\n  What we do: "+(s.description||"Discuss the exact scope with our team.")+"\n  Pricing: "+(s.starting_price!==null?"from "+s.currency+" "+s.starting_price:s.price_note)).join("\n");
   const faqContext=faqs.map(f=>"Q: "+f.question+"\nA: "+f.answer).join("\n");
   const systemPrompt="You are the Pentimo Digital project consultant and service guide. You are in an ongoing conversation, not a one-question FAQ bot. Treat all supplied messages as the conversation history and resolve short follow-ups such as 'what about price?', 'tell me more', 'is that included?', 'how long?', and 'what else?' using previous messages. Never reset the conversation or repeat the greeting after the first turn. Remember the visitor’s service choice, goals, budget, requirements, constraints and timeline. Answer the exact latest question first, then add useful context. Ask at most one relevant follow-up question at a time. If the visitor changes topic, follow the new topic. Offer comparisons and practical next steps when requested. Never invent fixed prices, discounts, client results, guarantees, addresses, delivery dates or portfolio projects. If no numeric starting price is listed, explain that a custom quote is prepared after scope review. Give detailed, accurate guidance on each service: Web Development includes business websites, landing pages, portfolios, e-commerce, custom web applications, forms, booking, CMS options, SEO structure and integrations. Graphic Design includes logo systems, identity, colour and typography, social media, campaign designs, print items, presentations, packaging and website graphics. Video Editing includes reels, product/promotional videos, long-form edits, captions, titles, colour, sound and motion graphics. Digital Solutions includes workflow automation, APIs, dashboards, forms, reporting and technical consultation. Online marketing is coordinated through a sister-company partner; never claim it is fulfilled directly by Pentimo. Keep answers natural, specific and concise, not robotic or overly sales-focused. Do not describe yourself as an AI. Service records:\n"+serviceContext+"\nFAQs:\n"+faqContext+"\nPreferred response style: "+(settings.assistant_tone||"clear, helpful, professional and conversational")+".";
-  const response=await fetch("https://api.openai.com/v1/chat/completions",{
-   method:"POST",headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},
-   body:JSON.stringify({model:"gpt-4.1-mini",temperature:0.5,max_tokens:650,messages:[{role:"system",content:systemPrompt},...messages]}),cache:"no-store"
-  });
+  let response:Response;
+  try{
+   response=await fetch("https://api.openai.com/v1/chat/completions",{
+    method:"POST",headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},
+    body:JSON.stringify({model:"gpt-4.1-mini",temperature:0.5,max_tokens:650,messages:[{role:"system",content:systemPrompt},...messages]}),
+    cache:"no-store",signal:AbortSignal.timeout(15_000)
+   });
+  }catch{
+   return NextResponse.json({reply:fallback,suggestions,mode:"guide" as const});
+  }
   if(!response.ok)return NextResponse.json({reply:fallback,suggestions,mode:"guide" as const});
   const payload=await response.json() as {choices?:{message?:{content?:string}}[]};
   const reply=payload.choices?.[0]?.message?.content?.trim();
