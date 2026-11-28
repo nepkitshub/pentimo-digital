@@ -14,7 +14,7 @@ export function Brand({light=false}:{light?:boolean}){
    const s=data.settings as Record<string,string>;
    if(s.logo_mark_url)setMark(s.logo_mark_url);
    if(s.logo_wordmark_url)setWordmark(s.logo_wordmark_url);
-  }).catch(()=>undefined);
+  }).then(undefined,()=>undefined);
   return()=>{active=false};
  },[]);
  return <Link href="/" className={"brand "+(light?"brand-light":"")} aria-label="Pentimo Digital home">

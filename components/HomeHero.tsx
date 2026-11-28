@@ -9,7 +9,7 @@ type Settings={hero_title?:string;hero_description?:string;hero_image_url?:strin
 
 export function HomeHero(){
  const [settings,setSettings]=useState<Settings>({});
- useEffect(()=>{let active=true;getSupabase().from("pd_site_settings").select("settings").eq("id",1).maybeSingle().then(({data})=>{if(active&&data?.settings)setSettings(data.settings as Settings)}).catch(()=>undefined);return()=>{active=false}},[]);
+ useEffect(()=>{let active=true;getSupabase().from("pd_site_settings").select("settings").eq("id",1).maybeSingle().then(({data})=>{if(active&&data?.settings)setSettings(data.settings as Settings)}).then(undefined,()=>undefined);return()=>{active=false}},[]);
  const title=settings.hero_title||"Ideas deserve better digital.";
  const parts=title.split(/\s+(?=better digital\.?$)/i);
  return <section className="hero"><div className="container hero-inner">

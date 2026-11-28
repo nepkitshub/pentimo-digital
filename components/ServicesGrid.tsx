@@ -11,7 +11,7 @@ const icons=[Code2,Palette,Clapperboard,Megaphone,Cpu];
 export function ServicesGrid({limit}:{limit?:number}){
  const [items,setItems]=useState<Service[]>([]);
  const [loaded,setLoaded]=useState(false);
- useEffect(()=>{let active=true;getSupabase().from("pd_services").select("id,slug,title,summary,image_url,starting_price,currency,price_note,sort_order").eq("is_active",true).order("sort_order").then(({data})=>{if(active&&data)setItems(data as Service[]);if(active)setLoaded(true)}).catch(()=>setLoaded(true));return()=>{active=false}},[]);
+ useEffect(()=>{let active=true;getSupabase().from("pd_services").select("id,slug,title,summary,image_url,starting_price,currency,price_note,sort_order").eq("is_active",true).order("sort_order").then(({data})=>{if(active&&data)setItems(data as Service[]);if(active)setLoaded(true)}).then(undefined,()=>setLoaded(true));return()=>{active=false}},[]);
  const shown=limit?items.slice(0,limit):items;
  if(loaded&&!shown.length)return <p className="empty-note">Service information is being updated. Please contact the team for details.</p>;
  return <div className="service-grid">{shown.map((service,index)=>{const Icon=icons[index%icons.length];return <Link href={`/services/${service.slug}`} className="service-card" key={service.id}>

@@ -29,7 +29,8 @@ export function ServiceAssistant() {
       const response=await fetch("/api/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history})});
       const data=await response.json() as AssistantReply & {message?:string};
       if(!response.ok)throw new Error(data.message||"Please try again.");
-      setMessages(current=>[...current,{role:"assistant",content:data.reply}].slice(-14));
+      const assistantMessage:Message={role:"assistant",content:data.reply};
+      setMessages(current=>[...current,assistantMessage].slice(-14));
       setSuggestions(data.suggestions?.length?data.suggestions:["Tell me more about the price.","What would you need from me?","How do I request a quotation?"]);
     } catch(error) {
       setMessages(current=>[...current,{role:"assistant",content:error instanceof Error?error.message:"Your message could not be sent."}]);
