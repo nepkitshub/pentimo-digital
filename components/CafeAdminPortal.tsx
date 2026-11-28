@@ -2,7 +2,7 @@
 
 import {useCallback,useEffect,useMemo,useState,type FormEvent} from "react";
 import Link from "next/link";
-import {ArrowLeft,ArrowUpRight,Bell,Check,ChevronDown,Clock3,Coffee,DoorOpen,Eye,LayoutTemplate,LogOut,MapPin,Menu as MenuIcon,PackagePlus,Plus,RefreshCw,Search,Settings,ShieldCheck,ShoppingBag,Store,Trash2,Utensils,X} from "lucide-react";
+import {ArrowLeft,ArrowUpRight,Bell,Check,ChevronDown,Clock3,Coffee,LayoutTemplate,LogOut,MapPin,Plus,QrCode,RefreshCw,Search,Settings,ShieldCheck,Store,Utensils,X} from "lucide-react";
 import {getSupabase} from "@/lib/supabase";
 
 type Tenant={
@@ -27,6 +27,7 @@ export function CafeAdminPortal(){
  const [password,setPassword]=useState("");
  const [userEmail,setUserEmail]=useState("");
  const [role,setRole]=useState("staff");
+ const [memberRoles,setMemberRoles]=useState<Record<string,string>>({});
  const [tenants,setTenants]=useState<Tenant[]>([]);
  const [tenantId,setTenantId]=useState("");
  const [tab,setTab]=useState<Tab>("overview");
@@ -85,10 +86,13 @@ export function CafeAdminPortal(){
   const {data:tenantRows,error:tenantError}=await db().from("pd_cafe_tenants").select("*").in("id",ids).order("name");
   if(tenantError)throw tenantError;
   setTenants((tenantRows||[]) as Tenant[]);
+  const roleMap=Object.fromEntries(memberRows.map(row=>[row.tenant_id,row.role]));
+  setMemberRoles(roleMap);
   const requested=new URLSearchParams(window.location.search).get("tenant");
   const nextTenant=(tenantRows||[]).find((row:Tenant)=>row.slug===requested) as Tenant|undefined;
-  setTenantId(nextTenant?.id||(tenantRows?.[0] as Tenant|undefined)?.id||"");
-  setRole(memberRows.find(row=>row.tenant_id===(nextTenant?.id||(tenantRows?.[0] as Tenant|undefined)?.id))?.role||"staff");
+  const selectedId=nextTenant?.id||(tenantRows?.[0] as Tenant|undefined)?.id||"";
+  setTenantId(selectedId);
+  setRole(roleMap[selectedId]||"staff");
   setSignedIn(true);
  },[]);
 
@@ -175,7 +179,7 @@ export function CafeAdminPortal(){
   else{setOrders(rows=>rows.map(row=>row.id===order.id?{...row,status}:row));setNotice("Order "+order.order_code+" updated.");}
  }
  async function refresh(){if(tenant)await loadTenantData(tenant.id)}
- function updateRole(nextTenantId:string){setTenantId(nextTenantId);setRole("staff");void loadAccess().then(()=>{const id=nextTenantId;const match=tenants.find(row=>row.id===id);if(match)setTenantId(id)}).catch(()=>undefined)}
+ function updateRole(nextTenantId:string){setTenantId(nextTenantId);setRole(memberRoles[nextTenantId]||"staff");}
 
  if(checking)return <main className="cafe-admin-auth"><div className="cafe-admin-auth-card"><span className="cafe-admin-brand-mark"><Coffee size={22}/></span><p>Checking workspace access…</p></div></main>;
  if(!signedIn)return <main className="cafe-admin-auth"><div className="cafe-admin-auth-card">
@@ -249,4 +253,4 @@ export function CafeAdminPortal(){
  </main>;
 }
 
-function QrCodeIcon(){return <MenuIcon size={19}/>;}
+function QrCodeIcon(){return <QrCode size={19}/>;}
