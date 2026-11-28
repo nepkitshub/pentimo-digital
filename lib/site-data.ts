@@ -74,8 +74,8 @@ export function getPublishedProjects(): Promise<PublicProject[]> {
 export function normalizeExternalUrl(value: string): string {
   const raw=value.trim();
   if(!raw)return "";
-  if(/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)&&!/^https?:\\/\\//i.test(raw))return "";
-  const candidate=/^https?:\\/\\//i.test(raw)?raw:`https://${raw}`;
+  if(/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)&&!/^https?:\/\//i.test(raw))return "";
+  const candidate=/^https?:\/\//i.test(raw)?raw:\`https://\${raw}\`;
   try{
     const parsed=new URL(candidate);
     if(parsed.protocol!=="http:"&&parsed.protocol!=="https:")return "";
