@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Facebook, Instagram, Linkedin, MessageCircle, Music2 } from "lucide-react";
 import { Brand } from "@/components/Brand";
-import { getSupabase } from "@/lib/supabase";
+import {getSiteSettings} from "@/lib/site-data";
 
 type Settings = Record<string,string>;
 
@@ -20,9 +20,7 @@ export function Footer() {
   const [settings,setSettings] = useState<Settings>({});
   useEffect(() => {
     let active=true;
-    getSupabase().from("pd_site_settings").select("settings").eq("id",1).maybeSingle()
-      .then(({data}) => { if(active && data?.settings) setSettings(data.settings as Settings); })
-      .then(undefined,() => undefined);
+    getSiteSettings().then(data=>{if(active)setSettings(data as Settings)});
     return () => { active=false; };
   }, []);
   const activeSocials=socials.filter(item => /^https?:\/\//i.test(settings[item.key] || ""));
