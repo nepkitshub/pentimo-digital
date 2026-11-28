@@ -112,7 +112,7 @@ export async function POST(request:Request){
   {status:429,headers:{"Retry-After":String(rate.retryAfter)}}
  );
  try{
-  const body=await request.json() as {message?:string;messages?:ChatMessage[]};
+  const body=await request.json() as {message?:string;messages?:ChatMessage[];stream?:boolean};
   const messages=(Array.isArray(body.messages)?body.messages:body.message?[{role:"user" as const,content:body.message}]:[])
    .filter((m):m is ChatMessage=>!!m&&(["user","assistant"] as string[]).includes(m.role)&&typeof m.content==="string")
    .map(m=>({role:m.role,content:m.content.trim().slice(0,1000)})).filter(m=>m.content).slice(-16);
@@ -128,17 +128,32 @@ export async function POST(request:Request){
   const serviceContext=services.map(s=>"- "+s.title+": "+s.summary+"\n  What we do: "+(s.description||"Discuss the exact scope with our team.")+"\n  Pricing: "+(s.starting_price!==null?"from "+s.currency+" "+s.starting_price:s.price_note)).join("\n");
   const faqContext=faqs.map(f=>"Q: "+f.question+"\nA: "+f.answer).join("\n");
   const systemPrompt="You are the Pentimo Digital project consultant and service guide. You are in an ongoing conversation, not a one-question FAQ bot. Treat all supplied messages as the conversation history and resolve short follow-ups such as 'what about price?', 'tell me more', 'is that included?', 'how long?', and 'what else?' using previous messages. Never reset the conversation or repeat the greeting after the first turn. Remember the visitor’s service choice, goals, budget, requirements, constraints and timeline. Answer the exact latest question first, then add useful context. Ask at most one relevant follow-up question at a time. If the visitor changes topic, follow the new topic. Offer comparisons and practical next steps when requested. Never invent fixed prices, discounts, client results, guarantees, addresses, delivery dates or portfolio projects. If no numeric starting price is listed, explain that a custom quote is prepared after scope review. Give detailed, accurate guidance on each service: Web Development includes business websites, landing pages, portfolios, e-commerce, custom web applications, forms, booking, CMS options, SEO structure and integrations. Graphic Design includes logo systems, identity, colour and typography, social media, campaign designs, print items, presentations, packaging and website graphics. Video Editing includes reels, product/promotional videos, long-form edits, captions, titles, colour, sound and motion graphics. Digital Solutions includes workflow automation, APIs, dashboards, forms, reporting and technical consultation. Online marketing at Pentimo Digital can include content planning, social media support, campaign creative and promotional coordination. Describe the platforms, audience and goals; explain scope and pricing only from the saved service records, and do not invent results or guarantees. Keep answers natural, specific and concise, not robotic or overly sales-focused. Do not describe yourself as an AI. Service records:\n"+serviceContext+"\nFAQs:\n"+faqContext+"\nPreferred response style: "+(settings.assistant_tone||"clear, helpful, professional and conversational")+".";
+  const streamRequested=body.stream===true;
   let response:Response;
   try{
    response=await fetch("https://api.openai.com/v1/chat/completions",{
-    method:"POST",headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},
-    body:JSON.stringify({model:"gpt-4.1-mini",temperature:0.5,max_tokens:650,messages:[{role:"system",content:systemPrompt},...messages]}),
-    cache:"no-store",signal:AbortSignal.timeout(15_000)
+    method:"POST",
+    headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json",...(streamRequested?{Accept:"text/event-stream"}:{})},
+    body:JSON.stringify({model:"gpt-4.1-mini",temperature:0.5,max_tokens:650,stream:streamRequested,messages:[{role:"system",content:systemPrompt},...messages]}),
+    cache:"no-store",signal:AbortSignal.timeout(30_000)
    });
   }catch{
    return NextResponse.json({reply:fallback,suggestions,mode:"guide" as const});
   }
-  if(!response.ok)return NextResponse.json({reply:fallback,suggestions,mode:"guide" as const});
+  if(!response.ok||!response.body)return NextResponse.json({reply:fallback,suggestions,mode:"guide" as const});
+  if(streamRequested){
+   return new Response(response.body,{
+    status:200,
+    headers:{
+     "Content-Type":"text/event-stream; charset=utf-8",
+     "Cache-Control":"no-cache, no-transform",
+     "Connection":"keep-alive",
+     "X-Accel-Buffering":"no",
+     "X-Assistant-Mode":"ai",
+     "X-Assistant-Suggestions":encodeURIComponent(JSON.stringify(suggestions))
+    }
+   });
+  }
   const payload=await response.json() as {choices?:{message?:{content?:string}}[]};
   const reply=payload.choices?.[0]?.message?.content?.trim();
   return NextResponse.json({reply:reply||fallback,suggestions,mode:"ai" as const});
