@@ -38,6 +38,21 @@ export function ContactForm({initialService=""}:ContactFormProps){
     message:String(data.get("message")||"").trim()
    });
    if(error)throw error;
+   try {
+    await fetch("/api/contact",{
+     method:"POST",headers:{"Content-Type":"application/json"},
+     body:JSON.stringify({
+      name:String(data.get("name")||"").trim(),
+      email:String(data.get("email")||"").trim(),
+      phone:String(data.get("phone")||"").trim(),
+      service:String(data.get("service")||"").trim(),
+      budget:String(data.get("budget")||"").trim(),
+      message:String(data.get("message")||"").trim()
+     })
+    });
+   } catch {
+    // The database submission remains successful when an email notification is unavailable.
+   }
    setState("success");
    setStatus("Thank you — your project enquiry has been received. Our team will review the details and get back to you.");
    form.reset();
