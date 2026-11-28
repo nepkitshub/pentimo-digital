@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Bot, ChevronDown, MessageCircle, Send, Sparkles, X } from "lucide-react";
+import { Bot, ChevronDown, MessageCircle, RotateCcw, Send, X } from "lucide-react";
 
 type Message={role:"user"|"assistant";content:string};
 type AssistantReply={reply:string;suggestions?:string[];mode?:"ai"|"guide"};
@@ -17,6 +17,8 @@ export function ServiceAssistant() {
   const [suggestions,setSuggestions]=useState(starters);
   const scrollRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{if(open)scrollRef.current?.scrollTo({top:scrollRef.current.scrollHeight,behavior:"smooth"})},[messages,open,busy]);
+  useEffect(()=>{let active=true;fetch("/api/assistant").then(r=>r.ok?r.json():null).then(data=>{if(active&&data?.greeting)setMessages([{role:"assistant",content:String(data.greeting)}]);if(active&&data?.enabled===false)setSuggestions(["Contact the team","View services"])}).catch(()=>undefined);return()=>{active=false}},[]);
+  function resetConversation(){setMessages([{role:"assistant",content:"Let’s start a new conversation. What would you like help planning?"}]);setSuggestions(starters);setInput("");setBusy(false);}
   useEffect(()=>{if(!open)return;const old=document.body.style.overflow;document.body.style.overflow="hidden";return()=>{document.body.style.overflow=old}},[open]);
 
   async function sendMessage(event?:FormEvent<HTMLFormElement>,prompt?:string) {
@@ -49,7 +51,7 @@ export function ServiceAssistant() {
       {open?<X size={20}/>:<MessageCircle size={21}/>}<span>{open?"Close":"Need help?"}</span>
     </button>
     {open && <div className="assistant-popover" role="dialog" aria-label="Pentimo service assistant">
-      <div className="assistant-widget-head"><span className="assistant-bot-icon"><Bot size={19}/></span><span><strong>How can we help?</strong><small>Services · project planning · quotations</small></span><button type="button" aria-label="Close help" onClick={()=>setOpen(false)}><ChevronDown size={19}/></button></div>
+      <div className="assistant-widget-head"><span className="assistant-bot-icon"><Bot size={19}/></span><span><strong>How can we help?</strong><small>Services · project planning · quotations</small></span><div className="assistant-head-actions"><button type="button" aria-label="Start a new conversation" title="New conversation" onClick={resetConversation}><RotateCcw size={16}/></button><button type="button" aria-label="Close help" onClick={()=>setOpen(false)}><ChevronDown size={19}/></button></div></div>
       <div className="assistant-messages" ref={scrollRef} aria-live="polite">
         {messages.map((message,index)=><div className={`assistant-message ${message.role}`} key={index}><span>{message.role==="assistant"?"P":"YOU"}</span><p>{message.content}</p></div>)}
         {busy&&<div className="assistant-thinking"><span className="assistant-typing-dots"><i/><i/><i/></span>Typing…</div>}
