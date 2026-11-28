@@ -3,7 +3,7 @@ import { getSupabase } from "@/lib/supabase";
 export type SiteSettings = Record<string, string>;
 export type PublicService = {
   id: string; slug: string; title: string; summary: string; description?: string;
-  image_url: string; starting_price: number | null; currency: string;
+  image_url: string; starting_price: number | null; maximum_price: number | null; currency: string;
   price_note: string; sort_order: number;
 };
 export type PublicFaq = { id: string; question: string; answer: string; sort_order: number };
