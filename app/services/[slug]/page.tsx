@@ -43,13 +43,13 @@ const contentBySlug:Record<string,ServiceContent>={
  },
  "online-marketing":{
   title:"Online Marketing",
-  summary:"Online marketing coordination through our sister-company partner.",
-  intro:"We help connect website and creative work with wider online promotion. Marketing delivery is coordinated through our sister-company partner, so the campaign scope, responsibilities and quotation are confirmed with you before work begins.",
+  summary:"Digital marketing and content coordination by Pentimo Digital.",
+  intro:"Pentimo Digital connects your website and creative work with wider online promotion. We plan and coordinate campaign content, creative assets, and digital activity around your goals, with the scope and quotation confirmed before work begins.",
   image:"https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&q=80&w=1400",
-  whatWeDo:["Digital presence and campaign planning","Social media content coordination","Creative assets for online campaigns","Campaign landing page coordination","Content calendars and promotional planning","Coordination with the sister-company partner"],
-  deliverables:["A clear campaign brief and objectives","Content and creative requirements","Agreed platform and audience plan","Campaign assets and coordination details","Partner-led scope and quotation where applicable"],
+  whatWeDo:["Digital presence and campaign planning","Social media content coordination","Creative assets for online campaigns","Campaign landing page coordination","Content calendars and promotional planning","Campaign coordination by Pentimo Digital"],
+  deliverables:["A clear campaign brief and objectives","Content and creative requirements","Agreed platform and audience plan","Campaign assets and coordination details","A clear campaign scope and quotation from Pentimo Digital"],
   goodFor:"Businesses that need their website, brand content and digital promotion to work together rather than as disconnected activities.",
-  process:["Understand the audience and campaign goal","Confirm the partner-led scope and responsibilities","Coordinate content, creative and website requirements","Review agreed campaign materials and next steps"]
+  process:["Understand the audience and campaign goal","Confirm the campaign scope, platforms, and responsibilities","Coordinate content, creative and website requirements","Review agreed campaign materials and next steps"]
  },
  "digital-solutions":{
   title:"Digital Solutions",
@@ -68,7 +68,7 @@ function fallbackService(slug:string):Service|null {
  if(!detail)return null;
  return {
   id:slug,slug,title:detail.title,summary:detail.summary,description:detail.intro,
-  image_url:detail.image,starting_price:null,currency:"NPR",
+  image_url:detail.image,starting_price:null,maximum_price:null,currency:"NPR",
   price_note:"Custom quotation based on your requirements",sort_order:0
  };
 }
@@ -103,7 +103,7 @@ export default function ServiceDetailPage(){
   setLoading(true);
   setService(fallback?{
    id:slug,slug,title:fallback.title,summary:fallback.summary,description:fallback.intro,
-   image_url:fallback.image,starting_price:null,currency:"NPR",
+   image_url:fallback.image,starting_price:null,maximum_price:null,currency:"NPR",
    price_note:"Custom quotation based on your requirements",sort_order:0
   }:null);
   if(!slug){setLoading(false);return()=>{active=false};}
@@ -136,7 +136,7 @@ export default function ServiceDetailPage(){
      <div className="section-kicker">About this service</div>
      <h2>Built around what you need.</h2>
      <p>{detail.intro}</p>
-     <div className="service-detail-price"><small>Project estimate</small><strong>{service.starting_price!==null?"From "+service.currency+" "+Number(service.starting_price).toLocaleString("en-IN"):"Custom quotation"}</strong><span>{service.price_note||"A clear quote is prepared after reviewing the project scope."}</span></div>
+     <div className="service-detail-price"><small>Project estimate</small><strong>{service.starting_price!==null&&service.maximum_price!==null?service.currency+" "+Number(service.starting_price).toLocaleString("en-IN")+"–"+Number(service.maximum_price).toLocaleString("en-IN"):service.starting_price!==null?"From "+service.currency+" "+Number(service.starting_price).toLocaleString("en-IN"):"Custom quotation"}</strong><span>{service.price_note||"A clear quote is prepared after reviewing the project scope."}</span></div>
      <div className="service-detail-cta">
       <button className="button button-primary" type="button" onClick={()=>setEnquiryOpen(true)}>Discuss this service <ArrowUpRight size={16}/></button>
       <Link className="button" href="/work">See our work <ArrowUpRight size={16}/></Link>
