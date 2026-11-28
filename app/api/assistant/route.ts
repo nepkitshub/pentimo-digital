@@ -47,7 +47,7 @@ function suggestionsFor(text:string,topic:string):string[]{
  if(topic==="digital solutions")return ["Can you automate a business process?","What integrations are possible?","How is a custom solution scoped?"];
  return ["Tell me about your services.","How is project pricing decided?","What should I include in a project brief?"];
 }
-function guidedReply(messages:ChatMessage[],services:ServiceRow[],faqs:FaqRow[]):string{
+function guidedReply(messages:ChatMessage[],services:ServiceRow[],faqs:FaqRow[],contactPrompt=""):string{
  const latest=messages[messages.length-1]?.content||"";
  const t=latest.toLowerCase();
  const topic=inferTopic(messages);
@@ -63,7 +63,7 @@ function guidedReply(messages:ChatMessage[],services:ServiceRow[],faqs:FaqRow[])
   const serviceLine=topic?services.find(s=>s.title.toLowerCase().includes(topic.split(" ")[0])):undefined;
   const pricing=serviceLine?(serviceLine.starting_price!==null?"The listed starting price is "+serviceLine.currency+" "+Number(serviceLine.starting_price).toLocaleString("en-IN")+".":"We currently quote "+serviceLine.title.toLowerCase()+" projects individually."):(serviceNotes?"Our current service guidance: "+serviceNotes+".":"");
   const detail=topic==="web development"?"For example, page count, custom functionality, payment integration and content entry all affect the estimate.":topic==="graphic design"?"The number of concepts, final assets, formats and revision rounds affect the estimate.":topic==="video editing"?"Video length, footage quality, motion graphics, subtitles and revision rounds affect the estimate.":"";
-  return (topic?"For "+topic+", ":"")+"the final cost depends on deliverables, complexity, content, integrations, and timeline. "+pricing+" A formal quote follows a short scope discussion. "+detail+" What result do you want, and is there a budget range you would like us to work within?";
+  return (topic?"For "+topic+", ":"")+"the final cost depends on deliverables, complexity, content, integrations, and timeline. "+pricing+" A formal quote follows a short scope discussion. "+detail+" What result do you want, and is there a budget range you would like us to work within? "+(contactPrompt||"When you are ready, share your brief through the contact form and our team can prepare a quotation.");
  }
  if(topic==="web development"||/website|web|e-commerce|ecommerce|online store|landing page/.test(t)){
   if(/more|else|include|feature|payment/.test(t))return "For a website, common additions include a responsive mobile layout, enquiry forms, content management, booking or product catalogues, online payments, analytics and search optimisation. You only need the features that support your goals. Which is most important: generating enquiries, selling products, showcasing work, or managing a process?";
@@ -98,7 +98,7 @@ export async function POST(request:Request){
   if(settings.assistant_enabled==="false")return NextResponse.json({message:"Chat support is temporarily unavailable. Please use the contact form and our team will respond."},{status:503});
   const latest=messages[messages.length-1].content;
   const topic=inferTopic(messages);
-  const fallback=guidedReply(messages,services,faqs);
+  const fallback=guidedReply(messages,services,faqs,settings.assistant_contact_prompt);
   const suggestions=suggestionsFor(latest,topic);
   const apiKey=process.env.OPENAI_API_KEY;
   if(!apiKey)return NextResponse.json({reply:fallback,suggestions,mode:"guide" as const});
