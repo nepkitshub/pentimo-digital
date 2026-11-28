@@ -374,3 +374,5 @@ button,input,textarea,select{font:inherit}
   .admin-topbar h1 { font-size: 20px; }
   .admin-refresh { padding: 8px; }
 }
+
+@media(min-width:721px){.float-two{bottom:145px;left:-24px}}
