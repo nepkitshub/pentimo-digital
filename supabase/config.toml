@@ -1,0 +1,4 @@
+project_id = "gsfhhvkipvoutqqgyick"
+
+[functions.daddys-kitchen-orders]
+verify_jwt = false
