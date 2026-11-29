@@ -173,4 +173,64 @@ set features = coalesce(features, '{}'::jsonb) || '{"online_ordering":true}'::js
     updated_at = now()
 where slug = 'daddys-kitchen';
 
+-- Create the tenant only if it does not already exist. Its menu remains a draft.
+insert into public.pd_cafe_tenants (
+  name, slug, business_type, status, layout_key, theme, features, settings
+)
+select
+  'Daddy''s Kitchen', 'daddys-kitchen', 'restaurant', 'active', 'minimal-menu',
+  '{"primary":"#263d31","accent":"#c66f4c","surface":"#f7f4ed","ink":"#202d26"}'::jsonb,
+  '{"dine_in_qr":false,"online_ordering":true,"takeaway":true,"room_service":false,"item_customization":false,"online_payment":false,"multi_branch":false,"multi_language":false}'::jsonb,
+  '{"tagline":"Good food. Generous portions. Good company.","ordering_enabled":false,"menu_is_draft":true,"menu_status":"needs_review","ordering_note":"Menu details and prices are awaiting confirmation.","address":"","phone":"","opening_hours":""}'::jsonb
+where not exists (select 1 from public.pd_cafe_tenants where slug='daddys-kitchen');
+
+insert into public.pd_cafe_categories (tenant_id, name, slug, sort_order, is_active)
+select t.id, v.name, v.slug, v.sort_order, true
+from public.pd_cafe_tenants t
+cross join (values
+  ('Momo & Starters','momo-starters',1),
+  ('Momos & Starters','momos-starters',2),
+  ('Mains','mains',3),
+  ('Burgers & Sandwiches','burgers-sandwiches',4),
+  ('Mains & Noodles','mains-noodles',5),
+  ('Burgers & Snacks','burgers-snacks',6),
+  ('Drinks & Desserts','drinks-desserts',7),
+  ('Pizza & Pasta','pizza-pasta',8),
+  ('Drinks','drinks',9),
+  ('Desserts','desserts',10)
+) as v(name,slug,sort_order)
+where t.slug='daddys-kitchen'
+on conflict (tenant_id,slug) do nothing;
+
+insert into public.pd_cafe_menu_items (
+  tenant_id,category_id,name,description,price,currency,image_url,
+  dietary_labels,is_available,is_published,sort_order
+)
+select t.id,c.id,v.name,v.description,v.price,'NPR',v.image_url,
+       v.dietary_labels,true,true,v.sort_order
+from public.pd_cafe_tenants t
+join (values
+  ('momos-starters','Chicken Momo','Steamed chicken dumplings with house tomato achar.',260::numeric,'https://images.unsplash.com/photo-1625220194771-7ebdea0b70b9?auto=format&fit=crop&w=900&q=85',array['Popular']::text[],1),
+  ('momo-starters','Chicken Steam Momo','Hand-folded chicken dumplings served with house tomato achar.',180::numeric,'https://images.unsplash.com/photo-1625220194771-7ebdea0b70b9?auto=format&fit=crop&w=900&q=85',array[]::text[],1),
+  ('momo-starters','Buff Momo','Juicy buff dumplings with a warm, roasted sesame and tomato dip.',200::numeric,'https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=900&q=85',array[]::text[],2),
+  ('momos-starters','Crispy Veg Momo','Crispy vegetable dumplings served with spicy achar.',220::numeric,'https://images.unsplash.com/photo-1563240649-181b7ad6b9b1?auto=format&fit=crop&w=900&q=85',array['Vegetarian']::text[],2),
+  ('momo-starters','Crispy Chicken Wings','Golden chicken wings tossed in a house-style spicy glaze.',420::numeric,'https://images.unsplash.com/photo-1608039829572-78524f79c4c8?auto=format&fit=crop&w=900&q=85',array[]::text[],3),
+  ('burgers-sandwiches','Daddy''s Classic Burger','A grilled patty, fresh lettuce, tomato and house sauce.',390::numeric,'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=900&q=85',array['Popular']::text[],3),
+  ('burgers-sandwiches','Grilled Chicken Sandwich','Grilled chicken, crisp greens and creamy house dressing.',360::numeric,'https://images.unsplash.com/photo-1553909489-cd47e0efdf62?auto=format&fit=crop&w=900&q=85',array[]::text[],4),
+  ('mains-noodles','Chicken Chowmein','Wok-tossed noodles with chicken and seasonal vegetables.',320::numeric,'https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=900&q=85',array[]::text[],5),
+  ('mains-noodles','Chicken Fried Rice','Fried rice with egg, chicken and spring onion.',330::numeric,'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=900&q=85',array[]::text[],6),
+  ('burgers-snacks','Daddy''s Special Burger','A stacked chicken burger with crisp lettuce, cheese and house sauce.',390::numeric,'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=900&q=85',array[]::text[],6),
+  ('pizza-pasta','Garden Veg Pizza','A crisp base topped with vegetables and mozzarella.',450::numeric,'https://images.unsplash.com/photo-1579751626657-72bc17010498?auto=format&fit=crop&w=900&q=85',array['Vegetarian']::text[],7),
+  ('burgers-snacks','Loaded Masala Fries','Crisp fries with house masala seasoning and a creamy dip.',280::numeric,'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=900&q=85',array['Vegetarian']::text[],7),
+  ('pizza-pasta','Creamy Mushroom Pasta','Pasta tossed with mushrooms, cream and herbs.',430::numeric,'https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=900&q=85',array['Vegetarian']::text[],8),
+  ('drinks-desserts','Fresh Lime Soda','Fresh lime, a little sweetness and chilled soda.',150::numeric,'https://images.unsplash.com/photo-1513558161293-caf765edfd47?auto=format&fit=crop&w=900&q=85',array['Vegetarian']::text[],8),
+  ('drinks-desserts','Iced Coffee','Chilled coffee with milk over ice.',220::numeric,'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=900&q=85',array['Vegetarian']::text[],9),
+  ('drinks','Lemon Mint Cooler','A chilled lemon drink with fresh mint.',150::numeric,'https://images.unsplash.com/photo-1513558161293-caf765edfd47?auto=format&fit=crop&w=900&q=85',array[]::text[],9),
+  ('desserts','Chocolate Brownie','A rich cocoa brownie with a soft centre.',180::numeric,'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=900&q=85',array[]::text[],10)
+) as v(category_slug,name,description,price,image_url,dietary_labels,sort_order)
+  on true
+join public.pd_cafe_categories c on c.tenant_id=t.id and c.slug=v.category_slug
+where t.slug='daddys-kitchen'
+  and not exists (select 1 from public.pd_cafe_menu_items existing where existing.tenant_id=t.id and existing.name=v.name);
+
 commit;

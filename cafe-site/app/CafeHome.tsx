@@ -469,7 +469,7 @@ export default function CafeHome() {
           </div>
           <div className="restaurant-gallery-grid">
             {sampleGallery.map((image, index) => (
-              <div className={"restaurant-gallery-image gallery-image-" + (index + 1)} key={image.src}>
+              <div className={"restaurant-gallery-image gallery-image-" + (index + 1)} key={image.image}>
                 <img src={image.image} alt={image.alt} loading="lazy" />
               </div>
             ))}

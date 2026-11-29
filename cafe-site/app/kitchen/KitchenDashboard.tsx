@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Store,
+  Truck,
   Utensils,
   X,
 } from "lucide-react";
