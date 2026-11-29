@@ -5,6 +5,16 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { getPublishedProjects, normalizeExternalUrl, type PublicProject } from "@/lib/site-data";
 
+const daddysKitchenProject: PublicProject = {
+  id: "daddys-kitchen-restaurant-website",
+  title: "Daddy's Kitchen",
+  category: "Restaurant website & ordering",
+  summary: "A customer-facing restaurant website with a live menu, basket checkout and a private kitchen workspace for incoming orders.",
+  image_url: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=1100&q=85",
+  project_url: "https://daddys-kitchen.vercel.app",
+  sort_order: -1
+};
+
 export function WorkShowcase({ limit }: { limit?: number }) {
   const [projects, setProjects] = useState<PublicProject[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -13,7 +23,10 @@ export function WorkShowcase({ limit }: { limit?: number }) {
     let active = true;
     getPublishedProjects().then((items) => {
       if (!active) return;
-      setProjects(items);
+      setProjects([
+        daddysKitchenProject,
+        ...items.filter((item) => item.id !== daddysKitchenProject.id),
+      ]);
       setLoaded(true);
     });
     return () => { active = false; };
