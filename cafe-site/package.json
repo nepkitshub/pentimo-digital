@@ -1,6 +1,6 @@
 {
-  "name": "standalone-cafe-website",
-  "version": "1.0.0",
+  "name": "daddys-kitchen-website",
+  "version": "1.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.119.2",
     "lucide-react": "0.468.0",
     "next": "16.4.6",
     "react": "19.2.0",
@@ -23,6 +24,6 @@
     "typescript": "5.9.3"
   },
   "engines": {
-    "node": ">=20.9.0"
+    "node": "24.x"
   }
 }

@@ -3,19 +3,25 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://daddys-kitchen.vercel.app"),
   title: {
-    default: "Nook Café — Coffee, comfort & good company",
-    template: "%s | Nook Café",
+    default: "Daddy's Kitchen — Good food, good company",
+    template: "%s | Daddy's Kitchen",
   },
   description:
-    "A neighbourhood café for thoughtfully made coffee, fresh food and slower moments.",
-  applicationName: "Nook Café",
+    "Comfort food favourites, freshly prepared plates and a little something for every appetite at Daddy's Kitchen.",
+  applicationName: "Daddy's Kitchen",
   openGraph: {
     type: "website",
-    siteName: "Nook Café",
-    title: "Nook Café — Coffee, comfort & good company",
-    description:
-      "Thoughtfully made coffee, fresh food and a welcoming place to pause.",
+    siteName: "Daddy's Kitchen",
+    title: "Daddy's Kitchen — Good food, good company",
+    description: "Comfort food favourites, freshly prepared plates and good company.",
+    url: "https://daddys-kitchen.vercel.app",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Daddy's Kitchen — Good food, good company",
+    description: "Comfort food favourites, freshly prepared plates and good company.",
   },
 };
 

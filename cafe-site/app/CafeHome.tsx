@@ -1,400 +1,623 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
   Check,
+  CheckCircle2,
+  ChevronDown,
   Clock3,
   Coffee,
-  Instagram,
+  CreditCard,
+  Heart,
+  Leaf,
   MapPin,
   Menu as MenuIcon,
-  Phone,
-  UtensilsCrossed,
+  Minus,
+  Plus,
+  ShoppingBag,
+  ShoppingBasket,
+  Truck,
+  Utensils,
   X,
 } from "lucide-react";
+import { getSupabase } from "@/lib/supabase";
 
-type Category = "All" | "Coffee" | "Breakfast" | "Bakery" | "Dessert";
-
-type MenuItem = {
+type Category = {
+  id: string;
   name: string;
-  description: string;
-  category: Exclude<Category, "All">;
-  price: string;
-  image: string;
-  note?: string;
+  slug: string;
+  sort_order: number;
 };
 
-const categories: Category[] = ["All", "Coffee", "Breakfast", "Bakery", "Dessert"];
+type MenuItem = {
+  id: string;
+  name: string;
+  description: string;
+  category_id: string | null;
+  price: number;
+  currency: string;
+  image_url: string;
+  dietary_labels: string[];
+  is_available: boolean;
+  is_published: boolean;
+  sort_order: number;
+};
 
-const menuItems: MenuItem[] = [
-  {
-    name: "Nook cappuccino",
-    description: "A double espresso finished with silky steamed milk.",
-    category: "Coffee",
-    price: "NPR 260",
-    image:
-      "https://images.unsplash.com/photo-1570968915860-54d5c301fa9f?auto=format&fit=crop&w=900&q=85",
-    note: "House favourite",
-  },
-  {
-    name: "Iced vanilla latte",
-    description: "Chilled espresso, fresh milk and a hint of vanilla.",
-    category: "Coffee",
-    price: "NPR 290",
-    image:
-      "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=900&q=85",
-  },
-  {
-    name: "Avocado sourdough",
-    description: "Toasted sourdough, crushed avocado, lemon and herbs.",
-    category: "Breakfast",
-    price: "NPR 380",
-    image:
-      "https://images.unsplash.com/photo-1525351484163-752941434d8?auto=format&fit=crop&w=900&q=85",
-    note: "Vegetarian",
-  },
-  {
-    name: "Morning plate",
-    description: "Eggs, buttery toast, greens and crisp breakfast potatoes.",
-    category: "Breakfast",
-    price: "NPR 420",
-    image:
-      "https://images.unsplash.com/photo-1533089860892-a7c6f0a88666?auto=format&fit=crop&w=900&q=85",
-  },
-  {
-    name: "Butter croissant",
-    description: "Golden, flaky layers baked until beautifully crisp.",
-    category: "Bakery",
-    price: "NPR 190",
-    image:
-      "https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=900&q=85",
-  },
-  {
-    name: "Chocolate brownie",
-    description: "A soft-centred cocoa brownie with a delicate crust.",
-    category: "Dessert",
-    price: "NPR 240",
-    image:
-      "https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=900&q=85",
-    note: "Baked in-house",
-  },
-];
+type Tenant = {
+  id: string;
+  name: string;
+  slug: string;
+  status: "active" | "paused";
+  features: Record<string, boolean>;
+  settings: Record<string, unknown>;
+};
 
-const galleryImages = [
+type CartLine = {
+  item: MenuItem;
+  quantity: number;
+};
+
+type OrderReceipt = {
+  order_code: string;
+  total: number;
+  currency: string;
+};
+
+const formatMoney = (value: number, currency = "NPR") =>
+  currency + " " + value.toLocaleString("en-IN", { maximumFractionDigits: 0 });
+
+const fallbackHero =
+  "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1500&q=90";
+
+const sampleGallery = [
   {
-    src: "https://images.unsplash.com/photo-1442512595331-e89e73853f31?auto=format&fit=crop&w=1000&q=85",
-    alt: "Freshly ground coffee beans",
-    className: "gallery-wide",
+    image: "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=900&q=85",
+    alt: "A colourful freshly prepared meal",
   },
   {
-    src: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=900&q=85",
-    alt: "Warm café interior",
-    className: "gallery-tall",
+    image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=900&q=85",
+    alt: "A freshly baked savoury dish",
   },
   {
-    src: "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=900&q=85",
-    alt: "Fresh bakery pastries",
-    className: "gallery-small",
+    image: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=900&q=85",
+    alt: "Food being prepared on a grill",
   },
 ];
 
 export default function CafeHome() {
-  const [activeCategory, setActiveCategory] = useState<Category>("All");
+  const [tenant, setTenant] = useState<Tenant | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [items, setItems] = useState<MenuItem[]>([]);
+  const [loadingMenu, setLoadingMenu] = useState(true);
+  const [menuError, setMenuError] = useState("");
+  const [activeCategory, setActiveCategory] = useState("all");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerAddress, setCustomerAddress] = useState("");
+  const [fulfillmentType, setFulfillmentType] = useState<"pickup" | "delivery">("pickup");
+  const [customerNote, setCustomerNote] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [orderError, setOrderError] = useState("");
+  const [receipt, setReceipt] = useState<OrderReceipt | null>(null);
 
-  const visibleItems =
-    activeCategory === "All"
-      ? menuItems
-      : menuItems.filter((item) => item.category === activeCategory);
+  useEffect(() => {
+    let active = true;
 
-  const closeMenu = () => setMobileMenuOpen(false);
+    async function loadMenu() {
+      try {
+        const db = getSupabase();
+        const { data: tenantData, error: tenantError } = await db
+          .from("pd_cafe_tenants")
+          .select("id,name,slug,status,features,settings")
+          .eq("slug", "daddys-kitchen")
+          .eq("status", "active")
+          .maybeSingle();
+
+        if (tenantError) throw tenantError;
+        if (!tenantData) throw new Error("Daddy's Kitchen menu is not available right now.");
+
+        const [categoryResult, itemResult] = await Promise.all([
+          db
+            .from("pd_cafe_categories")
+            .select("id,name,slug,sort_order")
+            .eq("tenant_id", tenantData.id)
+            .eq("is_active", true)
+            .order("sort_order"),
+          db
+            .from("pd_cafe_menu_items")
+            .select("id,name,description,category_id,price,currency,image_url,dietary_labels,is_available,is_published,sort_order")
+            .eq("tenant_id", tenantData.id)
+            .eq("is_published", true)
+            .eq("is_available", true)
+            .order("sort_order"),
+        ]);
+
+        if (categoryResult.error) throw categoryResult.error;
+        if (itemResult.error) throw itemResult.error;
+        if (!active) return;
+
+        setTenant(tenantData as Tenant);
+        setCategories((categoryResult.data || []) as Category[]);
+        setItems((itemResult.data || []) as MenuItem[]);
+      } catch (error) {
+        if (!active) return;
+        setMenuError(error instanceof Error ? error.message : "The menu could not be loaded.");
+      } finally {
+        if (active) setLoadingMenu(false);
+      }
+    }
+
+    void loadMenu();
+    return () => { active = false; };
+  }, []);
+
+  const filteredItems = useMemo(
+    () => activeCategory === "all"
+      ? items
+      : items.filter((item) => item.category_id === activeCategory),
+    [activeCategory, items],
+  );
+
+  const cartCount = cart.reduce((total, line) => total + line.quantity, 0);
+  const cartTotal = cart.reduce((total, line) => total + Number(line.item.price) * line.quantity, 0);
+  const menuIsDraft = tenant?.settings?.menu_is_draft === true;
+  const orderingOpen =
+    tenant?.status === "active" &&
+    tenant?.features?.online_ordering === true &&
+    tenant?.settings?.ordering_enabled === true &&
+    !menuIsDraft;
+
+  function closeNavigation() {
+    setMobileMenuOpen(false);
+  }
+
+  function addToCart(item: MenuItem) {
+    setCart((current) => {
+      const existing = current.find((line) => line.item.id === item.id);
+      if (existing) {
+        return current.map((line) =>
+          line.item.id === item.id ? { ...line, quantity: Math.min(10, line.quantity + 1) } : line,
+        );
+      }
+      return [...current, { item, quantity: 1 }];
+    });
+    setReceipt(null);
+    setOrderError("");
+    setCartOpen(true);
+  }
+
+  function changeQuantity(itemId: string, change: number) {
+    setCart((current) =>
+      current
+        .map((line) =>
+          line.item.id === itemId
+            ? { ...line, quantity: Math.max(0, Math.min(10, line.quantity + change)) }
+            : line,
+        )
+        .filter((line) => line.quantity > 0),
+    );
+  }
+
+  async function submitOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!orderingOpen) {
+      setOrderError("Online ordering is not open yet. Please check back soon.");
+      return;
+    }
+    if (!customerName.trim() || !customerPhone.trim() || cart.length === 0) {
+      setOrderError("Complete the required details and add at least one item.");
+      return;
+    }
+    if (fulfillmentType === "delivery" && customerAddress.trim().length < 8) {
+      setOrderError("Please enter your full delivery address.");
+      return;
+    }
+
+    setSubmitting(true);
+    setOrderError("");
+
+    try {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+      if (!supabaseUrl || !publishableKey) {
+        throw new Error("Ordering is temporarily unavailable. Please try again later.");
+      }
+
+      const response = await fetch(supabaseUrl + "/functions/v1/daddys-kitchen-orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: publishableKey,
+        },
+        body: JSON.stringify({
+          tenant_slug: "daddys-kitchen",
+          customer_name: customerName.trim(),
+          customer_phone: customerPhone.trim(),
+          customer_address: customerAddress.trim(),
+          fulfillment_type: fulfillmentType,
+          customer_note: customerNote.trim(),
+          items: cart.map((line) => ({ id: line.item.id, quantity: line.quantity })),
+        }),
+      });
+
+      const payload = await response.json() as {
+        order?: { order_code?: string; total?: number; currency?: string };
+        error?: string;
+      };
+
+      if (!response.ok || !payload.order?.order_code) {
+        throw new Error(payload.error || "We could not submit your order.");
+      }
+
+      setReceipt({
+        order_code: payload.order.order_code,
+        total: Number(payload.order.total || cartTotal),
+        currency: payload.order.currency || "NPR",
+      });
+      setCart([]);
+      setCustomerNote("");
+      setCustomerAddress("");
+    } catch (error) {
+      setOrderError(error instanceof Error ? error.message : "We could not submit your order.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
-    <div className="cafe-site">
-      <div className="announcement">
-        <span className="announcement-dot" />
-        GOOD COFFEE. FRESH FOOD. ROOM TO SLOW DOWN.
+    <div className="restaurant-site">
+      <div className="top-note">
+        <span className="top-note-dot" />
+        GOOD FOOD · GENEROUS PORTIONS · GOOD COMPANY
       </div>
 
-      <header className="site-header">
-        <a className="brand" href="#home" aria-label="Nook Café home" onClick={closeMenu}>
-          <span className="brand-mark">
-            <Coffee size={20} strokeWidth={1.7} />
-          </span>
-          <span className="brand-copy">
-            <strong>nook<span>.</span></strong>
-            <small>CAFÉ & KITCHEN</small>
+      <header className="restaurant-header">
+        <a className="restaurant-brand" href="#home" aria-label="Daddy's Kitchen home" onClick={closeNavigation}>
+          <span className="restaurant-brand-icon"><Utensils size={21} strokeWidth={1.8} /></span>
+          <span className="restaurant-brand-name">
+            <strong>Daddy&apos;s <em>Kitchen</em></strong>
+            <small>FOOD MADE WITH HEART</small>
           </span>
         </a>
 
         <button
-          className="mobile-menu-button"
+          className="restaurant-mobile-toggle"
           type="button"
           aria-label={mobileMenuOpen ? "Close navigation" : "Open navigation"}
           aria-expanded={mobileMenuOpen}
-          aria-controls="primary-navigation"
           onClick={() => setMobileMenuOpen((open) => !open)}
         >
-          {mobileMenuOpen ? <X size={22} /> : <MenuIcon size={22} />}
+          {mobileMenuOpen ? <X size={21} /> : <MenuIcon size={21} />}
         </button>
 
-        <nav
-          id="primary-navigation"
-          className={mobileMenuOpen ? "primary-nav is-open" : "primary-nav"}
-          aria-label="Main navigation"
-        >
-          <a href="#home" onClick={closeMenu}>Home</a>
-          <a href="#story" onClick={closeMenu}>Our story</a>
-          <a href="#menu" onClick={closeMenu}>Menu</a>
-          <a href="#space" onClick={closeMenu}>The space</a>
-          <a href="#visit" onClick={closeMenu}>Visit us</a>
-          <a className="nav-visit-link" href="#visit" onClick={closeMenu}>
-            Come on in <ArrowUpRight size={15} />
-          </a>
+        <nav className={mobileMenuOpen ? "restaurant-nav is-open" : "restaurant-nav"} aria-label="Main navigation">
+          <a href="#home" onClick={closeNavigation}>Home</a>
+          <a href="#menu" onClick={closeNavigation}>Our menu</a>
+          <a href="#story" onClick={closeNavigation}>Our kitchen</a>
+          <a href="#visit" onClick={closeNavigation}>Visit & order</a>
+          <button className="nav-order-button" type="button" onClick={() => { setCartOpen(true); closeNavigation(); }}>
+            <ShoppingBag size={16} /> Your order <span>{cartCount}</span>
+          </button>
         </nav>
       </header>
 
       <main>
-        <section className="hero-section" id="home">
-          <div className="hero-copy">
-            <div className="eyebrow"><span /> YOUR EVERYDAY COFFEE PLACE</div>
-            <h1>A little pause.<br /><em>A lot of good.</em></h1>
+        <section className="restaurant-hero" id="home">
+          <div className="restaurant-hero-copy">
+            <div className="restaurant-eyebrow"><span /> WELCOME TO DADDY&apos;S KITCHEN</div>
+            <h1>Big flavour.<br /><em>Made to bring us together.</em></h1>
             <p>
-              Thoughtfully made coffee, comforting plates and a welcoming
-              corner to catch up, slow down or simply enjoy the moment.
+              Comforting favourites, freshly prepared plates and a little something
+              for every appetite. Find your next favourite and make yourself at home.
             </p>
-            <div className="hero-actions">
-              <a className="button button-dark" href="#menu">
-                Explore the menu <ArrowRight size={17} />
-              </a>
-              <a className="text-link" href="#story">
-                Get to know us <ArrowUpRight size={16} />
-              </a>
+            <div className="restaurant-hero-actions">
+              <a className="button button-primary" href="#menu">Explore the menu <ArrowRight size={17} /></a>
+              <a className="button button-quiet" href="#story">Our kitchen <ArrowUpRight size={16} /></a>
             </div>
-            <div className="hero-footnote">
-              <span className="hero-footnote-icon"><Check size={13} /></span>
-              Made with care, served with a smile.
+            <div className="restaurant-hero-points">
+              <span><Check size={14} /> Made fresh to order</span>
+              <span><Heart size={14} /> Good food, shared</span>
             </div>
           </div>
 
-          <div className="hero-visual">
-            <div className="hero-image-main">
-              <img
-                src="https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1500&q=90"
-                alt="A freshly prepared coffee on a café table"
-                fetchPriority="high"
-              />
+          <div className="restaurant-hero-art">
+            <div className="hero-photo-frame">
+              <img src={fallbackHero} alt="A table filled with freshly prepared food" fetchPriority="high" />
             </div>
-            <div className="hero-image-small">
-              <img
-                src="https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=750&q=85"
-                alt="Freshly baked pastries"
-              />
+            <div className="hero-photo-small">
+              <img src="https://images.unsplash.com/photo-1625220194771-7ebdea0b70b9?auto=format&fit=crop&w=700&q=85" alt="Freshly prepared dumplings" />
+            </div>
+            <div className="hero-sticker">
+              <span>GOOD FOOD</span>
+              <Utensils size={19} />
+              <span>GOOD MOOD</span>
             </div>
             <div className="hero-photo-caption">
-              <span>01 / 03</span>
-              <strong>Good things, made daily.</strong>
-            </div>
-            <div className="hero-roundel">
-              <span>COFFEE</span>
-              <Coffee size={19} />
-              <span>AND COMPANY</span>
+              <span>THE DADDY&apos;S KITCHEN WAY</span>
+              <strong>Gather around.</strong>
             </div>
           </div>
         </section>
 
-        <section className="intro-strip" aria-label="What makes Nook special">
-          <div><Coffee size={19} /><span>Thoughtful coffee</span></div>
+        <section className="restaurant-feature-strip" aria-label="Our approach">
+          <div><Coffee size={19} /><span>Comfort food favourites</span></div>
           <i />
-          <div><UtensilsCrossed size={19} /><span>Fresh, feel-good food</span></div>
+          <div><Utensils size={19} /><span>Freshly prepared</span></div>
           <i />
-          <div><Check size={19} /><span>A place to feel at home</span></div>
+          <div><Heart size={19} /><span>Made for sharing</span></div>
         </section>
 
-        <section className="story-section section-wrap" id="story">
-          <div className="story-image">
-            <img
-              src="https://images.unsplash.com/photo-1445116572660-236099ec97a0?auto=format&fit=crop&w=1200&q=85"
-              alt="A calm and welcoming café dining space"
-              loading="lazy"
-            />
-            <div className="story-image-label">
-              <span>THE NOOK WAY</span>
-              <strong>Take your time.</strong>
+        {menuIsDraft && (
+          <div className="menu-draft-notice">
+            <span><CheckCircle2 size={17} /></span>
+            <div>
+              <strong>Our starter menu is being finalised.</strong>
+              <p>The dishes and prices below are editable setup content. Online checkout will open once the kitchen confirms its final menu and prices.</p>
             </div>
           </div>
-          <div className="story-copy">
-            <div className="eyebrow"><span /> A PLACE FOR THE EVERYDAY</div>
-            <h2>Not just a coffee.<br /><em>A change of pace.</em></h2>
-            <p>
-              We believe the best café moments are often the simplest ones:
-              the first sip of the morning, a plate shared between friends,
-              or a quiet hour with a good book.
-            </p>
-            <p>
-              Nook is built around that feeling. A thoughtful menu, a relaxed
-              atmosphere and the little details that make you want to stay
-              a little longer.
-            </p>
-            <a className="underlined-link" href="#space">
-              Step inside <ArrowUpRight size={16} />
-            </a>
-            <div className="story-signature">
-              <span className="signature-line" />
-              <span>Good company lives here.</span>
-            </div>
-          </div>
-        </section>
+        )}
 
-        <section className="menu-section" id="menu">
-          <div className="section-wrap">
-            <div className="section-heading menu-heading">
+        <section className="restaurant-menu-section" id="menu">
+          <div className="content-width">
+            <div className="section-heading restaurant-menu-heading">
               <div>
-                <div className="eyebrow"><span /> SOMETHING FOR EVERY MOOD</div>
-                <h2>Made to be<br /><em>enjoyed.</em></h2>
+                <div className="restaurant-eyebrow"><span /> SOMETHING FOR EVERY APPETITE</div>
+                <h2>Good things<br /><em>are on the menu.</em></h2>
               </div>
               <p>
-                From your everyday coffee to a slow brunch and something
-                sweet, find a favourite and make yourself comfortable.
+                Browse the kitchen&apos;s current selection. Pick a favourite, add it to
+                your basket and build a meal that feels just right.
               </p>
             </div>
 
-            <div className="menu-toolbar">
-              <div className="menu-filters" role="group" aria-label="Filter menu by category">
+            <div className="menu-filter-bar">
+              <div className="menu-filter-list" role="group" aria-label="Filter menu categories">
+                <button
+                  className={activeCategory === "all" ? "active" : ""}
+                  type="button"
+                  onClick={() => setActiveCategory("all")}
+                  aria-pressed={activeCategory === "all"}
+                >All items</button>
                 {categories.map((category) => (
                   <button
-                    className={activeCategory === category ? "filter-chip active" : "filter-chip"}
+                    className={activeCategory === category.id ? "active" : ""}
                     type="button"
-                    key={category}
-                    onClick={() => setActiveCategory(category)}
-                    aria-pressed={activeCategory === category}
-                  >
-                    {category}
-                  </button>
+                    key={category.id}
+                    onClick={() => setActiveCategory(category.id)}
+                    aria-pressed={activeCategory === category.id}
+                  >{category.name}</button>
                 ))}
               </div>
-              <span className="menu-currency">MENU · NPR</span>
+              <span className="menu-price-label">MENU PRICES · NPR</span>
             </div>
 
-            <div className="menu-grid">
-              {visibleItems.map((item, index) => (
-                <article className="menu-card" key={item.name}>
-                  <div className="menu-card-image">
-                    <img src={item.image} alt={item.name} loading="lazy" />
-                    {item.note && <span className="menu-item-note">{item.note}</span>}
-                    <span className="menu-item-number">0{index + 1}</span>
-                  </div>
-                  <div className="menu-card-content">
-                    <div className="menu-card-title">
-                      <div>
-                        <span className="menu-card-category">{item.category}</span>
-                        <h3>{item.name}</h3>
-                      </div>
-                      <strong>{item.price}</strong>
+            {loadingMenu ? (
+              <div className="menu-state"><span className="loading-spinner" /> Loading the menu…</div>
+            ) : menuError ? (
+              <div className="menu-state menu-state-error">{menuError}</div>
+            ) : filteredItems.length === 0 ? (
+              <div className="menu-state">This section is being updated. Please check back soon.</div>
+            ) : (
+              <div className="restaurant-menu-grid">
+                {filteredItems.map((item, index) => (
+                  <article className="restaurant-menu-card" key={item.id}>
+                    <div className="restaurant-menu-photo">
+                      {item.image_url
+                        ? <img src={item.image_url} alt={item.name} loading="lazy" />
+                        : <div className="menu-photo-fallback"><Utensils size={28} /></div>}
+                      <span className="menu-photo-index">{String(index + 1).padStart(2, "0")}</span>
+                      {item.dietary_labels?.includes("Vegetarian") && <span className="menu-diet-tag"><Leaf size={11} /> Vegetarian</span>}
                     </div>
-                    <p>{item.description}</p>
-                  </div>
-                </article>
-              ))}
-            </div>
-
-            <div className="menu-bottom-note">
-              <span>Our menu follows the seasons and the good things available each day.</span>
-              <a href="#visit">Ask about today’s selection <ArrowUpRight size={15} /></a>
-            </div>
+                    <div className="restaurant-menu-card-content">
+                      <div className="restaurant-menu-card-head">
+                        <div>
+                          <small>{categories.find((category) => category.id === item.category_id)?.name || "From our kitchen"}</small>
+                          <h3>{item.name}</h3>
+                        </div>
+                        <strong>{formatMoney(Number(item.price), item.currency)}</strong>
+                      </div>
+                      <p>{item.description}</p>
+                      <button className="add-to-basket" type="button" onClick={() => addToCart(item)}>
+                        <Plus size={15} /> Add to order
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
         </section>
 
-        <section className="values-section section-wrap">
-          <div className="values-intro">
-            <div className="eyebrow"><span /> THE LITTLE THINGS MATTER</div>
-            <h2>Simple things.<br /><em>Done thoughtfully.</em></h2>
+        <section className="restaurant-story-section content-width" id="story">
+          <div className="restaurant-story-photo">
+            <img
+              src="https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=1300&q=85"
+              alt="Food prepared fresh over a grill"
+              loading="lazy"
+            />
+            <div className="story-photo-note"><span>THE HEART OF THE KITCHEN</span><strong>Made with care.</strong></div>
           </div>
-          <div className="value-item">
-            <span className="value-index">01</span>
-            <h3>Good ingredients</h3>
-            <p>Fresh flavours, familiar favourites and a menu made to feel just right.</p>
-          </div>
-          <div className="value-item">
-            <span className="value-index">02</span>
-            <h3>Made with care</h3>
-            <p>We take the time to make each cup and plate something worth enjoying.</p>
-          </div>
-          <div className="value-item">
-            <span className="value-index">03</span>
-            <h3>Room for everyone</h3>
-            <p>Drop in for a quick coffee or settle in and stay a little longer.</p>
-          </div>
-        </section>
-
-        <section className="space-section" id="space">
-          <div className="space-heading section-wrap">
-            <div>
-              <div className="eyebrow"><span /> AROUND THE NOOK</div>
-              <h2>Come for a cup.<br /><em>Stay for the feeling.</em></h2>
-            </div>
+          <div className="restaurant-story-copy">
+            <div className="restaurant-eyebrow"><span /> A LITTLE ABOUT US</div>
+            <h2>More than a meal.<br /><em>A reason to gather.</em></h2>
             <p>
-              A warm corner, a familiar table and the kind of atmosphere
-              that makes an ordinary day feel a little better.
+              Daddy&apos;s Kitchen is all about the joy of a satisfying meal:
+              familiar flavours, generous plates and the simple pleasure of
+              sitting down together.
             </p>
+            <p>
+              Whether you&apos;re stopping by for a quick bite or planning a meal
+              with your favourite people, there&apos;s always room at the table.
+            </p>
+            <a className="story-text-link" href="#menu">Find something you&apos;ll love <ArrowUpRight size={16} /></a>
+            <div className="story-signoff"><span /> Good food brings people closer.</div>
           </div>
-          <div className="gallery-grid">
-            {galleryImages.map((image) => (
-              <div className={"gallery-image " + image.className} key={image.src}>
-                <img src={image.src} alt={image.alt} loading="lazy" />
+        </section>
+
+        <section className="restaurant-gallery-section">
+          <div className="content-width gallery-heading">
+            <div>
+              <div className="restaurant-eyebrow"><span /> A TASTE OF THE GOOD THINGS</div>
+              <h2>Made for the<br /><em>moments that matter.</em></h2>
+            </div>
+            <p>Come hungry. Leave happy. And bring someone who loves good food as much as you do.</p>
+          </div>
+          <div className="restaurant-gallery-grid">
+            {sampleGallery.map((image, index) => (
+              <div className={"restaurant-gallery-image gallery-image-" + (index + 1)} key={image.src}>
+                <img src={image.image} alt={image.alt} loading="lazy" />
               </div>
             ))}
           </div>
         </section>
 
-        <section className="visit-section section-wrap" id="visit">
-          <div className="visit-copy">
-            <div className="eyebrow"><span /> YOUR TABLE IS WAITING</div>
-            <h2>Make a little<br /><em>time for Nook.</em></h2>
-            <p>
-              Planning a coffee catch-up, a relaxed breakfast or an afternoon
-              treat? We would love to have you.
-            </p>
-            <a className="button button-light" href="#menu">
-              Find your favourite <ArrowRight size={17} />
-            </a>
+        <section className="restaurant-visit-section content-width" id="visit">
+          <div className="visit-card-main">
+            <div className="restaurant-eyebrow"><span /> READY WHEN YOU ARE</div>
+            <h2>Good food is<br /><em>always a good idea.</em></h2>
+            <p>Take a look through the menu, choose your favourites and make room for something delicious.</p>
+            <button className="button button-light" type="button" onClick={() => { setCartOpen(true); }}>
+              Build your order <ShoppingBag size={16} />
+            </button>
           </div>
-          <div className="visit-details">
-            <div className="visit-detail">
-              <span className="visit-detail-icon"><MapPin size={19} /></span>
-              <div><small>FIND US</small><strong>Location details to be added</strong></div>
-            </div>
-            <div className="visit-detail">
-              <span className="visit-detail-icon"><Clock3 size={19} /></span>
-              <div><small>OPENING HOURS</small><strong>Opening hours to be added</strong></div>
-            </div>
-            <div className="visit-detail">
-              <span className="visit-detail-icon"><Phone size={19} /></span>
-              <div><small>SAY HELLO</small><strong>Contact number to be added</strong></div>
-            </div>
-            <div className="visit-social">
-              <span>FOLLOW ALONG</span>
-              <a href="#visit" aria-label="Instagram details to be added"><Instagram size={18} /></a>
-            </div>
+          <div className="visit-card-details">
+            <article>
+              <span><ShoppingBasket size={20} /></span>
+              <div><small>HOW TO ORDER</small><strong>Pickup or delivery</strong><p>Choose how you&apos;d like to receive your meal at checkout.</p></div>
+            </article>
+            <article>
+              <span><CreditCard size={20} /></span>
+              <div><small>PAYMENT</small><strong>Cash on arrival</strong><p>Pay in cash when your order is delivered or collected.</p></div>
+            </article>
+            <article>
+              <span><Clock3 size={20} /></span>
+              <div><small>ORDER STATUS</small><strong>Kitchen-confirmed orders</strong><p>Every submitted order is recorded for the kitchen team.</p></div>
+            </article>
           </div>
         </section>
       </main>
 
-      <footer className="site-footer">
-        <a className="brand footer-brand" href="#home">
-          <span className="brand-mark"><Coffee size={20} strokeWidth={1.7} /></span>
-          <span className="brand-copy"><strong>nook<span>.</span></strong><small>CAFÉ & KITCHEN</small></span>
+      <footer className="restaurant-footer">
+        <a className="restaurant-brand footer-restaurant-brand" href="#home">
+          <span className="restaurant-brand-icon"><Utensils size={20} /></span>
+          <span className="restaurant-brand-name">
+            <strong>Daddy&apos;s <em>Kitchen</em></strong>
+            <small>FOOD MADE WITH HEART</small>
+          </span>
         </a>
-        <p>Good coffee, good company, every day.</p>
-        <div className="footer-links">
-          <a href="#story">Our story</a>
+        <p>Good food. Generous portions. Good company.</p>
+        <div className="restaurant-footer-links">
+          <a href="#story">Our kitchen</a>
           <a href="#menu">Menu</a>
-          <a href="#visit">Visit</a>
+          <a href="#visit">Order</a>
         </div>
-        <span className="footer-copyright">© {new Date().getFullYear()} Nook Café</span>
+        <span>© {new Date().getFullYear()} Daddy&apos;s Kitchen</span>
       </footer>
+
+      {cartOpen && (
+        <div className="cart-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCartOpen(false); }}>
+          <aside className="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title">
+            <div className="cart-drawer-head">
+              <div>
+                <span className="cart-kicker">DADDY&apos;S KITCHEN</span>
+                <h2 id="cart-title">{receipt ? "Order received" : "Your basket"}</h2>
+              </div>
+              <button className="cart-close" type="button" aria-label="Close basket" onClick={() => setCartOpen(false)}><X size={21} /></button>
+            </div>
+
+            {receipt ? (
+              <div className="order-receipt">
+                <span className="receipt-check"><CheckCircle2 size={29} /></span>
+                <small>ORDER CONFIRMATION</small>
+                <h3>Thank you for your order.</h3>
+                <p>Your order has been recorded and sent to the kitchen queue.</p>
+                <div className="receipt-code"><span>ORDER NUMBER</span><strong>{receipt.order_code}</strong></div>
+                <div className="receipt-total"><span>Subtotal</span><strong>{formatMoney(receipt.total, receipt.currency)}</strong></div>
+                <p className="receipt-payment">This is the order subtotal. Any delivery charge will be confirmed by the kitchen. Payment: cash on pickup or delivery.</p>
+                <button className="button button-primary receipt-done" type="button" onClick={() => { setReceipt(null); setCartOpen(false); }}>
+                  Continue browsing <ArrowRight size={16} />
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="cart-drawer-body">
+                  {cart.length === 0 ? (
+                    <div className="cart-empty">
+                      <span><ShoppingBag size={26} /></span>
+                      <strong>Your basket is empty.</strong>
+                      <p>Choose something from the menu and it&apos;ll appear here.</p>
+                      <button type="button" onClick={() => setCartOpen(false)}>Browse the menu <ArrowUpRight size={15} /></button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="cart-lines">
+                        {cart.map((line) => (
+                          <article className="cart-line" key={line.item.id}>
+                            <div className="cart-line-photo">
+                              {line.item.image_url && <img src={line.item.image_url} alt="" />}
+                            </div>
+                            <div className="cart-line-content">
+                              <strong>{line.item.name}</strong>
+                              <small>{formatMoney(Number(line.item.price), line.item.currency)} each</small>
+                              <b>{formatMoney(Number(line.item.price) * line.quantity, line.item.currency)}</b>
+                              <div className="cart-quantity">
+                                <button type="button" aria-label={"Remove one " + line.item.name} onClick={() => changeQuantity(line.item.id, -1)}><Minus size={13} /></button>
+                                <span>{line.quantity}</span>
+                                <button type="button" aria-label={"Add one " + line.item.name} onClick={() => changeQuantity(line.item.id, 1)}><Plus size={13} /></button>
+                              </div>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+
+                      <div className="cart-summary">
+                        <div><span>Order subtotal</span><strong>{formatMoney(cartTotal)}</strong></div>
+                        <small>Delivery charges, if applicable, are confirmed by the kitchen and are not included in this subtotal.</small>
+                      </div>
+
+                      <form className="checkout-form" onSubmit={submitOrder}>
+                        <div className="checkout-form-heading"><span>01</span><div><strong>Your details</strong><small>So the kitchen knows where to send your order.</small></div></div>
+                        <label>Your name<input required minLength={2} maxLength={100} value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Name for the order" /></label>
+                        <label>Phone number<input required inputMode="tel" maxLength={25} value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} placeholder="Your contact number" /></label>
+
+                        <div className="checkout-form-heading checkout-second-heading"><span>02</span><div><strong>Receive your order</strong><small>Choose pickup or delivery.</small></div></div>
+                        <div className="fulfillment-options">
+                          <button className={fulfillmentType === "pickup" ? "selected" : ""} type="button" onClick={() => setFulfillmentType("pickup")}><ShoppingBag size={16} /> Pickup</button>
+                          <button className={fulfillmentType === "delivery" ? "selected" : ""} type="button" onClick={() => setFulfillmentType("delivery")}><Truck size={16} /> Delivery</button>
+                        </div>
+                        {fulfillmentType === "delivery" && (
+                          <label>Delivery address<textarea required rows={3} value={customerAddress} onChange={(event) => setCustomerAddress(event.target.value)} placeholder="Street, area, city and nearby landmark" /></label>
+                        )}
+                        <label>Special instructions <span className="optional-label">OPTIONAL</span><textarea rows={2} maxLength={500} value={customerNote} onChange={(event) => setCustomerNote(event.target.value)} placeholder="Allergies or other notes for the kitchen" /></label>
+
+                        <div className="checkout-payment"><span><CreditCard size={17} /></span><div><strong>Cash on pickup or delivery</strong><small>No online payment is collected.</small></div></div>
+
+                        {!orderingOpen && (
+                          <div className="checkout-paused">
+                            <Clock3 size={17} />
+                            <span>Checkout is paused until Daddy&apos;s Kitchen confirms its final menu and prices.</span>
+                          </div>
+                        )}
+                        {orderError && <p className="checkout-error" role="alert">{orderError}</p>}
+                        <button className="submit-order-button" type="submit" disabled={submitting || !orderingOpen || cart.length === 0}>
+                          {submitting ? "Sending order…" : orderingOpen ? "Place order · " + formatMoney(cartTotal) : "Online ordering not open yet"}
+                          {!submitting && orderingOpen && <ArrowUpRight size={17} />}
+                        </button>
+                        <p className="checkout-footnote"><Check size={13} /> Your basket total is calculated from the current published menu.</p>
+                      </form>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+          </aside>
+        </div>
+      )}
     </div>
   );
 }
