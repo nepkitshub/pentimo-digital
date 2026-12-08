@@ -132,6 +132,15 @@ export default function AdminPage() {
   setServices((sv.data||[]) as Service[]); setProjects((p.data||[]) as Project[]); setFaqs((f.data||[]) as Faq[]);
   setEnquiries((e.data||[]) as Enquiry[]); setReviews((r.data||[]) as Review[]);
  }
+ async function refreshAdminData() {
+  setError("");
+  setNotice("");
+  try {
+   await loadAll();
+  } catch {
+   setError("Could not refresh the dashboard data. Please try again.");
+  }
+ }
  async function verifyUser() {
   setChecking(true); setError("");
   try {
@@ -276,7 +285,7 @@ export default function AdminPage() {
  return <main className="admin-shell">
   <header className="admin-topbar"><div><Link href="/" className="admin-back"><ArrowLeft size={15}/> View website</Link><h1>Pentimo <span>Website Manager</span></h1></div><div className="admin-user"><span>{userEmail}</span><button type="button" onClick={()=>void signOut()}><LogOut size={15}/> Sign out</button></div></header>
   <div className="admin-main">
-   <div className="admin-welcome"><div><div className="section-kicker">Control centre</div><h2>Manage your website.</h2><p>Update content, services, projects, contact details, and customer messages.</p></div><button className="admin-refresh" type="button" onClick={()=>void loadAll()}><RefreshCw size={15}/> Refresh</button></div>
+   <div className="admin-welcome"><div><div className="section-kicker">Control centre</div><h2>Manage your website.</h2><p>Update content, services, projects, contact details, and customer messages.</p></div><button className="admin-refresh" type="button" onClick={refreshAdminData}><RefreshCw size={15}/> Refresh</button></div>
    <div className="admin-stats"><div><span>New enquiries</span><strong>{newEnquiries}</strong><small>Need attention</small></div><div><span>Reviews awaiting approval</span><strong>{pendingReviews}</strong><small>Not visible publicly</small></div><div><span>Published projects</span><strong>{projects.filter(x=>x.is_published).length}</strong><small>Visible in Our Work</small></div><div><span>Active services</span><strong>{services.filter(x=>x.is_active).length}</strong><small>Shown on the website</small></div></div>
    <nav className="admin-tabs" aria-label="Website management sections">
     {([["overview","Overview",Globe],["content","Website content",Settings],["services","Services & prices",Wallet],["portfolio","Portfolio",FileImage],["cafe-projects","Café & Hotel",Coffee],["faqs","FAQs",MessageSquareQuote],["enquiries","Enquiries",Inbox],["reviews","Reviews",Star],["media","Media library",Upload]] as const).map(([id,label,Icon])=><button key={id} className={tab===id?"active":""} onClick={()=>setTab(id)}><Icon size={15}/>{label}</button>)}
